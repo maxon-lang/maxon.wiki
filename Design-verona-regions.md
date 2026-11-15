@@ -507,6 +507,14 @@ where it is answered.
 37. **A vacant linear-union variable owes nothing, so passing it twice is no move (user, 2026-11-15).**
     It holds a payload-free case and owns nothing, which is consistent with ruling 33's W4.
 
+38. **A read-only lend of the matched variable inside its own arm is legal (2026-11-15).** Rulings 29 and 34
+    name everything the arm forbids for the variable rooting a matched union with a unique payload: it is
+    not reassigned, rebound, swapped, passed by reference, moved or copied there. Lending it to a call that
+    only reads it does none of these and makes no second owner, so it is accepted:
+    `match slot { case have(t) { peek(slot) } }`. Whether a call is such a lend is decided by the rules that
+    govern every lend: one that keeps its argument, and a send or a spawn, move it and stay refused. The
+    model's F2 refuses the moves and the copies, not the read.
+
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
 
