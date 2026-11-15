@@ -1,6 +1,6 @@
 # Context Parameters (Dependency Injection)
 
-STATUS: UNASSESSED - moved from the repository's docs/; its design issue and current state are not yet recorded
+STATUS: DESIGNED, NOT IMPLEMENTED - rulings 1-7 are written here; nothing of it is in the tree (no lexer, parser, diagnostic, spec or docs); the compiler names this page cites are not those of the current parser, so the slices need re-deriving; it has no design issue yet, so it binds nothing
 
 ## Context
 

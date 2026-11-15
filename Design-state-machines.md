@@ -1,6 +1,6 @@
 # First-class state machines in Maxon — design plan
 
-STATUS: UNASSESSED - moved from the repository's docs/; its design issue and current state are not yet recorded
+STATUS: PROPOSED, NOT STARTED - nothing of it is in the tree; keyword versus stdlib type is undecided, and `from`, `to` and `ignore` are already reserved words; it has no design issue yet, so it binds nothing
 
 ## Motivation
 

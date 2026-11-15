@@ -1,6 +1,6 @@
 # Refcount Optimization Roadmap
 
-STATUS: UNASSESSED - moved from the repository's docs/; its design issue and current state are not yet recorded
+STATUS: PARTLY STALE - items 8, 9 and 15 have landed; items 1-7 and 10-14 and "Current state" describe a pass that is not in the tree, and need rewriting against parser-decided ownership, HoldResolution and the Std cancel and borrow passes; it has no design issue yet, so it binds nothing
 
 This document outlines optimization opportunities for eliminating redundant
 `mm_incref` / `mm_decref` traffic in emitted code. It is a forward-looking
