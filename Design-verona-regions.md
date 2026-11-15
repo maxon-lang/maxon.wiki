@@ -2,7 +2,7 @@
 
 Design issue: [#30](https://github.com/maxon-lang/maxon/issues/30) — the ruling that binds.
 
-STATUS: STAGE G LANDED 989d7182a1 (stage F 0a5202d2b6); remaining: Release
+STATUS: STAGES S0–G LANDED (G 989d7182a1); in progress: the model review loop (core-m3w-fa14, then a fresh review) and compiler agreement with the model corpus (specs/model-*.md, scripts/model-specs/); remaining: closing items, then Release
 
 ## Context
 
@@ -455,6 +455,57 @@ where it is answered.
     A program's own function may shadow a standard-library function of the same name: they are different
     scopes, as in Go. An extension, the program's or a library's, may add new members to a type but never
     redeclare one the type, the library or another extension already gives it (user, 2026-10-31).
+
+32. **A consumed linear or Reply-holding union hands over its isolated payload as an owned value (user,
+    2026-11-13).** When `match` consumes such a union, the union is dead and keeps no alias to the payload, so
+    no match window opens for the payload: it may go anywhere a linear, isolated or Reply value may, under the
+    ordinary rules for wherever the match sits. Model rule set core-m3w-fa11.
+
+33. **Nested matches over one payload, and four refusals made exact (user, 2026-11-13, review AF).** A match
+    nested in an arm of a match on the same union lends the payload twice, read-only, and is sound: the
+    oracle's allowance counts the enclosing match windows, and no checker rule is added. Four refusals of
+    programs the oracle runs clean are relaxed:
+    - W1: a message body may match its own linear-union or Reply-union message parameter.
+    - W2: an owned arm may reassign the variable it matched once the payload is consumed. A loop may refill
+      it the same way when every path to the back edge refills it.
+    - W3: a linear union held in an `isolated` variable may be matched.
+    - W4: a variable holding a linear union's non-linear case owes nothing; overwriting it is no drop.
+      Vacancy joins by intersection across branches, loops and try handlers.
+    Model rule set core-m3w-fa12.
+
+34. **The implicit merge, the matched unique, and recovery on first read (user, 2026-11-14, review AG).**
+    - When an isolated union is consumed by `match`, every payload is a fresh owned value, plain ones
+      included. Storing one, or anything it reaches, into an open window's region merges its region in, as
+      `merge` would.
+    - A unique matched variable is not moved or copied inside its own lent arm (ruling 29).
+    - The model's oracle also runs every failed send's hand-back handler (the forced-failure oracle), and
+      every gate runs under both oracles.
+    - I1: a match inside a `try` whose handler can never run is no drop.
+    - I2: a `var` union reassigned in a try body and in its handler is accepted; the handler starts with the
+      locals vacant at every throw point.
+    - I3: a fresh, never-aliased plain local is recovered into an isolated position (a parameter, slot,
+      declaration, `freeze` or `merge`) on its first read, and that read moves it. A local read before,
+      re-read in a loop, or given a second name is not recovered.
+    - I4: the lone plain payload of an owned isolated union is recovered the same way.
+    I3 counts a local's reads, which amends the "nothing tracks a local's isolation" sentence of ruling 17
+    and the "no dataflow analysis" clause of ruling 27 for that one fact. Model rule set core-m3w-fa13.
+
+35. **Send, spawn and coroutine start are throw points for the model's liveness (review AH, 2026-11-15).**
+    Review AH found no checker hole in fa13 and one oracle defect: a statement holding a send, a spawn or an
+    `async` start was not a throw point, so a failed send's handler was never judged under the
+    forced-failure oracle. The oracle counts them.
+
+36. **The model follows the compiler where the compiler is sound (user, 2026-11-15).** These refusals of
+    the model are made exact, each behind its own switch:
+    - A `spawn` whose factory cannot throw is no throw point. One whose factory may throw still is.
+    - A message parameter is an owned value. A unique message parameter stored into service state, and a
+      consumed linear receiver sent, are sound.
+    - A `var` linear moved into a send whose hand-back is consumed and refilled in a loop is accepted.
+    - Vacancy is exact: a variable that never holds a linear value on a path owes nothing there.
+    Model rule set core-m3w-fa14.
+
+37. **A vacant linear-union variable owes nothing, so passing it twice is no move (user, 2026-11-15).**
+    It holds a payload-free case and owns nothing, which is consistent with ruling 33's W4.
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
