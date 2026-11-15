@@ -1,6 +1,8 @@
 # Context Parameters (Dependency Injection)
 
-STATUS: DESIGNED, NOT IMPLEMENTED - rulings 1-7 are written here; nothing of it is in the tree (no lexer, parser, diagnostic, spec or docs); the compiler names this page cites are not those of the current parser, so the slices need re-deriving; it has no design issue yet, so it binds nothing
+Design issue: [#33](https://github.com/maxon-lang/maxon/issues/33) — on the Backlog, so this page binds nothing.
+
+STATUS: PROPOSED, NOT IMPLEMENTED - designed here with rulings 1-7, not accepted; nothing of it is in the tree (no lexer, parser, diagnostic, spec or docs); the compiler names this page cites are not those of the current parser, so the slices need re-deriving
 
 ## Context
 

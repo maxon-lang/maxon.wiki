@@ -1,6 +1,8 @@
 # First-class state machines in Maxon — design plan
 
-STATUS: PROPOSED, NOT STARTED - nothing of it is in the tree; keyword versus stdlib type is undecided, and `from`, `to` and `ignore` are already reserved words; it has no design issue yet, so it binds nothing
+Design issue: [#34](https://github.com/maxon-lang/maxon/issues/34) — on the Backlog, so this page binds nothing.
+
+STATUS: PROPOSED, NOT STARTED - nothing of it is in the tree; keyword versus stdlib type is undecided, and `from`, `to` and `ignore` are already reserved words
 
 ## Motivation
 
