@@ -515,6 +515,22 @@ where it is answered.
     govern every lend: one that keeps its argument, and a send or a spawn, move it and stay refused. The
     model's F2 refuses the moves and the copies, not the read.
 
+39. **A match over a plain union lends its payloads; only a linear union hands them over (2026-11-16).** A
+    payload bound from an `isolated` slot of a union held in a plain `let`, a `var`, a parameter, a field or
+    an element is lent to its arm, opened there under the window rule (ruling 27), and never goes where an
+    owned `isolated` value is wanted: `let u = Mx.m1(rb)` then `match u { m1(o) then takeB(o) }`, with
+    `takeB(b isolated Bx)`, is refused (E3198, the model's C-LEND), for a `let` as for a `var` or a
+    parameter. A plain union is ordinary region data and aliases freely (`let v = u`, a call that keeps it, a
+    call that returns it), so its name being dead after the match does not make the union dead. Ruling 32's
+    argument holds only because a linear or Reply-holding union is never aliased. Whether a frame is the sole
+    owner of a union's box is an ownership-layer fact: it decides whether the bind moves or retains a
+    reference, and says nothing about the payload's region. Ruled out: any owned hand-over inferred from how
+    a plain union was built or used. A match's mode is decided by the subject's type and capability alone,
+    and ruling 27's list of where an `isolated` value comes from gains no entry. Unchanged: rulings 32-34, and
+    whether a binding match consumes a `let` union's name at the ownership layer. Not decided: the match of a
+    non-linear union held in an `isolated` variable. Breaking change, `Fix:` open the payload in the arm, or
+    `swap` it out of a `var` payload slot.
+
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
 
