@@ -1994,7 +1994,8 @@ the hazards are interleaving at a wait.
 - **What stays:** services, `spawn`, `export` messages and `default` service keys. `SharedValue with T` remains
   the atomic cell for `immutable` or value T (over a type parameter, only one bounded `sendable`: E3171 at a nested
   `typealias X = SharedValue with T` without `where T is sendable`, E3215 per instantiation; the cell then behaves
-  as the cell over the concrete argument); `stdlib/OwnerLatch.maxon` keeps working, and its wait counts as a wait.
+  as the cell over the concrete argument; an inner alias shadows a same-named file-scope alias at every door (type
+  position, static call, from), local to its type); `stdlib/OwnerLatch.maxon` keeps working, and its wait counts as a wait.
 
 ### Editor support: the capability on hover
 
