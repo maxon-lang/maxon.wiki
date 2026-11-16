@@ -2,7 +2,7 @@
 
 Design issue: [#30](https://github.com/maxon-lang/maxon/issues/30) — the ruling that binds.
 
-STATUS: STAGES S0–G LANDED (G 989d7182a1); in progress: the model review loop (core-m3w-fa14 landed; next fa15 for ruling 40, then a fresh review) and compiler agreement with the model corpus (specs/model-*.md, scripts/model-specs/); remaining: closing items, then Release
+STATUS: STAGES S0–G LANDED (G 989d7182a1); the model review loop is CLOSED (red team AM clean on core-m3w-fa20; final rule set core-m3w-fa21); in progress: the compiler change for rulings 41-44 and #119, #138, compiler agreement with the model corpus (specs/model-*.md regenerated against fa21); remaining: closing items, then Release
 
 ## Context
 
@@ -699,6 +699,12 @@ where it is answered.
     Model rule set core-m3w-fa19 (capmodel 02684ae, REPORTFA19) carries ruling 43 and LEND-CLOSED; red team
     AL (a3c85c3) found a `cond` of unique locals getting past LEND-CLOSED (the compiler refuses it), repaired
     in fa20.
+    core-m3w-fa20 (capmodel afe717b, REPORTFA20; LEND-CLOSED-COND looks through a `cond`'s arms, LEND-CLOSED-KEPT
+    applies point 1 to kept arguments) has 0 holes under both oracles. Red team AM (f6d14f8) found NO hole and no
+    checker bug in fa20: the review loop is closed under the S0 stop rule. Its one conformance gap (two
+    clean-result doors, an `async` start and a consuming receiver, skipped LEND-CLOSED with no damage, since
+    either needs the variable's moving first read) is core-m3w-fa21 (capmodel e4dc2d6, LEND-CLOSED-DOORS),
+    which only refuses. The model's final rule set is core-m3w-fa21.
     (Ruling 44: in a lend from a field path the whole root is the holder; LEND-CLOSED is the crossing check
     this ruling relies on.)
 
