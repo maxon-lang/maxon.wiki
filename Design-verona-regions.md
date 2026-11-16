@@ -1946,7 +1946,8 @@ the hazards are interleaving at a wait.
   answers `spawn` and `acquire` with E3104 through `TargetFacilities`, while `freeze` and the
   sticky `String` count work there.
 - **What stays:** services, `spawn`, `export` messages and `default` service keys. `SharedValue with T` remains
-  the atomic cell for `immutable` or value T; `stdlib/OwnerLatch.maxon` keeps working, and its wait counts as a wait.
+  the atomic cell for `immutable` or value T (over a type parameter, only one bounded `sendable`: E3171 at a nested
+  `typealias X = SharedValue with T` without `where T is sendable`, E3215 per instantiation); `stdlib/OwnerLatch.maxon` keeps working, and its wait counts as a wait.
 
 ### Editor support: the capability on hover
 
