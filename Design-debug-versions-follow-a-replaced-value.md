@@ -1,6 +1,6 @@
 # A debug version follows a replaced value when its position survives: a folded block argument
 
-STATUS: APPROVED 2026-11-16
+STATUS: LANDED 2026-11-16 as 9e3352c
 REV:    2
 BASE:   5b23b0c7e3ff6681d578ae128b852c2d96c9a35e, tree clean, 2026-11-16
 
