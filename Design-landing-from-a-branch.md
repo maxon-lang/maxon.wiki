@@ -1,7 +1,7 @@
 
 # A commit the pinned seed refuses lands from a branch: CI freezes, proves and publishes its seed before main moves
 
-STATUS: AWAITING APPROVAL
+STATUS: APPROVED WITH AMENDMENTS (REV 2 owed) — see the 2026-11-16 ruling on maxon-lang/maxon#80
 REV:    1
 BASE:   997636dfb662, tree clean, 2026-11-16
 
