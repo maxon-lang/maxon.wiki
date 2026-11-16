@@ -1,6 +1,6 @@
 # Every replacement of a value by another value carries the debug versions that named it
 
-STATUS: AWAITING APPROVAL
+STATUS: APPROVED (2026-11-16, with the required change to forwarded merged versions and two added guards); implementing
 REV:    1
 BASE:   5b23b0c7e3ff6681d578ae128b852c2d96c9a35e, tree clean, 2026-11-16
 
