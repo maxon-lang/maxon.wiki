@@ -114,7 +114,8 @@ where it is answered.
     container is read-only for the span; a bare `let j = jobs.get(0)` is an `isolated` read without a block.
     `remove`, `pop` and `swap` take an element out. A `match` on a union with an `isolated` payload lends the
     payload within the arm as an un-opened `isolated` value: it is opened like an `isolated` local, never moved or
-    assigned, and taken out only by `swap`.
+    assigned, and taken out only by `swap`. (Ruling 43: for unique, non-isolated elements the container stays
+    read-only for the span as a rule about the container alone; no window opens.)
 11. **Atomic updates across services: the `acquire` block** (Verona's `when`, renamed):
     `acquire a, b 'move' … end 'move' otherwise 'stopped' … end 'stopped'` takes both services at once and
     runs the block on the caller's green thread. It is an ordinary block: `return` leaves the enclosing
@@ -303,7 +304,8 @@ where it is answered.
       temporary handed to an unmarked parameter is merged there. Rulings 36 and 41 add a bounded fourth: an
       owned linear parameter or consuming receiver of a closed type.
     - **The window rule** (ruling 10) holds for `modify`, the one-call open, the one-statement open, a `for` or
-      `match` that lends `isolated` or `unique` elements or payloads, and an `acquire` block.
+      `match` that lends `isolated` elements or payloads, and an `acquire` block (ruling 43: a lend of a unique,
+      non-isolated payload or element is not a window).
     - **`acquire` adds nothing beyond ruling 12.** Each acquired state is an `isolated` region held in place;
       one is open at a time; a call that only reads a state opens nothing and its result is read-only; a region
       moves between states only by a `swap` out and a store or `isolated` argument into another state while that
@@ -660,6 +662,22 @@ where it is answered.
     rule it is the caller's variable and an outer root in every window of its callee (BYREF-STANDING,
     C-HOLDER; the compiler had the same hole, E3199 now). The addendum's swap rule is OUTER-SWAP (C-OUTER).
     Both only refuse; 0 holes under both oracles.
+
+43. **A lend of a unique payload or element is not a region window; it pauses only its holder (user,
+    2026-11-16).** A `match` arm that lends a unique payload, and a `for` body that lends unique elements, open
+    no window when the payload or element is not `isolated`: outer data stays writable (`have(t) then o.n = 5`,
+    and a call that writes it). The holder is protected by the rules that name it: the matched variable is not
+    reassigned, rebound, swapped, moved, copied, kept or passed by reference in its arm (rulings 29, 34, 38) and
+    is lent to a writer only as ruling 42 item 2 allows; the container a `for` lends from is read-only for the
+    whole body, directly and through any callee that needs it writable (rulings 20, 26). The binding is a lent
+    unique value, never kept, stored, moved or sent; its plain parts are ordinary data of the current region.
+    An `isolated` payload or element still opens a window, and a unique lend nested in a real window keeps that
+    window's rules. Why: a window guards a region boundary, and a non-isolated unique value lives in the current
+    region; the path from the root to the lent value has one name. Ruled out: a full window for such arms; any
+    relaxation of the holder's rules (ruling 42 item 2 stays limited to `match` arms). Consequence: a plain
+    part of a lent unique value may be stored in outer data, which is safe across threads only because of the
+    crossing check (rulings 29, 41, 42; #119). Model: switches for the arm and the `for` body, narrow round.
+    The compiler already accepts these; the language reference states the rule with or after the #119 fix.
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
