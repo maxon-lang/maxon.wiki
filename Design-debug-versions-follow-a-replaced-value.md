@@ -1,7 +1,7 @@
-# Every replacement of a value by another value carries the debug versions that named it
+# A debug version follows a replaced value when its position survives: a folded block argument
 
-STATUS: APPROVED (2026-11-16, with the required change to forwarded merged versions and two added guards); implementing
-REV:    1
+STATUS: APPROVED 2026-11-16
+REV:    2
 BASE:   5b23b0c7e3ff6681d578ae128b852c2d96c9a35e, tree clean, 2026-11-16
 
 Issue: [maxon-lang/maxon#136](https://github.com/maxon-lang/maxon/issues/136). The design decisions recorded there bind this plan.
@@ -98,28 +98,55 @@ Passes that delete or rewrite in place and replace nothing: `PruneDeadBlockArgs`
 
 ## 3. The approach
 
-**One owner for value replacement, in the replacement primitive.** A pass that replaces a value by another value states which kind of rewrite it is, and the primitive records the replacement:
+**One owner for value replacement, in the replacement primitive.** A pass that rewrites the readers of a value states which kind of rewrite it is:
 
-- A **replacement** (the old value's definition goes away and every reader moves to the new value) is recorded as an old-to-new pair in a per-function replacement record. `substituteValuesInFunc` is a replacement by definition and takes the record as a required argument, so none of its eight callers can replace a value without it. `UnswitchInvariantGuards.readHoistedInPlace` reaches the same record through the block-level piece.
-- A **redirection** (some readers move, the original value stays defined: unswitching's exit phis, branch threading's new edges) records nothing. The block, op and edge pieces are reachable only through an entry that names one of the two, so a new pass cannot rewrite uses without saying which it is doing.
+- A **replacement**: the old value's definition goes away and every reader moves to the survivor. `replaceValuesInFunc` (a pass running on the real function) and `substituteValuesInFunc` / `substituteValuesInBlock` (a pass running on a pool unit) are replacements.
+- A **redirection**: some readers move and the original value stays defined. `redirectReadsInFunc`, `redirectReadsInBlock`, `redirectReadsInOp` and `redirectEdgeArgsInBlock` are redirections and record nothing.
 
-**One fold into the roster.** One function on `IrFunction` applies a replacement record to `debugLocals`: every version whose value was replaced is rebuilt naming the surviving value (resolved through chains), keeping its `def`. It privatises the column and clones only the decls it changes. It runs:
-- directly, for a pass that runs on the real function (the lowering's hold copies, the three retain passes, `valueTupleReturn`, and every band pass);
-- at the pool's splice-back, for the fan-out passes: the record travels in `StdUnitBody` beside `DerivedOrigins` and is folded on the main thread in the same place.
+**A version follows a replacement only when its position survives exactly. Today that means a folded block argument.**
 
-A function with no debug locals, and a build without debug info, records and folds nothing.
+- When a replacement maps a block's own argument, the primitive notes it with the block that held it. The name took the survivor's value at that block's entry, and that position still exists after the fold.
+- A forwarded version that was `merged`, or `definedAfter` anchored at its own (replaced) value, becomes `definedIn(the argument's block)`. A `definedIn` version keeps its `def`, and so does a `definedAfter` version anchored at another value.
+- **A version whose replaced value was defined by an op is not forwarded**, with no exceptions: common-subexpression elimination, an identity fold, a retain elision, a hold alias, a tuple half, a hoisted op. The version keeps naming the dead value and reads unavailable, as it did before this change.
 
-**What follows and what does not** (the issue's decisions):
-- A version follows a replacement. Its position (`def`) is unchanged: it is still the point where the name took that value.
-- A value deleted as dead (`pruneDeadBlockArgs`, dead-store removal, dead-code sweeps) is not a replacement. Its version keeps naming it, is located nowhere, and still ends the earlier version.
-- A value folded to a constant keeps its id, so nothing is recorded and the folded-constant location is untouched.
-- A `definedAfter` anchor is a position, not the binding's value, and is not forwarded.
+*Why an op-defined position does not survive.* The parser positions `x = <expr>` after the expression's own value. When a pass replaces that value, the op that was the position is gone. The debug-range harvest then infers a position from the nearest surviving value id, and that guess can sit before the assignment. Measured cases: a counter read its next value one statement early, a name read `length - 1` while it was still `length`, and a loop-carried name lost rows it had. A position inferred from neighbouring ids is not a position. Carrying a rebind's position through an op replacement is [maxon-lang/maxon#145](https://github.com/maxon-lang/maxon/issues/145).
+
+**Rules of the fold** (`IrFunction.forwardDebugVersions`):
+
+- Notes are kept in the order they were made and applied in that order, because a value id can be minted again after its definition is deleted. A chain of folded arguments is followed to its end; a survivor that a later pass replaces as an op result is not followed further.
+- A binding that carries a folded record is not forwarded: its folded words stay its location, as a folded constant does.
+- A forwarded version is not kept when the version immediately before it in its binding names the same value and that earlier version stands at the value's own definition (an unforwarded `merged` version, or a `definedAfter` version anchored at its own value). `[false@entry, false@header]` drops the header version; `[A, B, A']` keeps `A'`; `[k@arm, k@join]` keeps `k@join`.
+- A value deleted as dead is not a replacement: its version keeps naming it, is located nowhere, and still ends the earlier version.
+- A value folded to a constant keeps its id; nothing is recorded.
+- The fold rebuilds only the decls it changes and never mutates a shared one. A function with no debug locals, and a build without debug info, allocates no record.
+
+**Where the fold runs.** Directly after a pass that ran on the real function, and on the main thread when a pool unit returns: the record travels in `StdUnitBody` beside `DerivedOrigins`. Each record touches only its own function, so the result does not depend on the order units return in.
+
+**The replacement sites**
+
+| Site | What replaces what | Kind | A version follows? |
+|---|---|---|---|
+| `ElimTrivialBlockArgs` | a block argument by the one value every edge carries | replacement | yes: the survivor dominates the block and the name took it at the block's entry |
+| `FoldConstOperands` | an identity op's result by its operand | replacement | no: op result |
+| `CommonSubexpressionElimination` | a redundant result by the canonical one | replacement | no: op result |
+| `ElideImageRetains` | a retain's result by its source | replacement | no: op result |
+| `BorrowedParameterReturns`, callee leaf | `retain(param)` by the parameter | replacement | no: op result |
+| `CancelRetainRelease` | a fused retain's result by its operand | replacement | no: op result |
+| `ValueTupleReturn` | a half-load's result by the pair half | replacement | no: op result |
+| `UnswitchInvariantGuards.readHoistedInPlace` | a hoisted op's result by the chain's copy | replacement | no: op result |
+| `LowerMaxonToStd.substituteHoldAliases` | a hold copy's result by its operand | replacement | no: op result |
+| `BorrowedParameterReturns`, call site | readers of a call's result move to the `retain` inserted after it; the call still defines its result | redirection | nothing is recorded |
+| `UnswitchInvariantGuards.substituteExitPhis` | readers outside the loop move to the exit argument | redirection | nothing is recorded |
+| `ThreadConstantBranches` | a join's argument by the predecessor's value, on new edges only | redirection | nothing is recorded |
+
+`NoteFoldedRecords` resolves a version through arguments for itself and runs before the block-argument passes; after the lowering's fold it sees the survivor and resolves from there.
 
 **Alternatives rejected**
-- Patch `ElimTrivialBlockArgs` alone: ten other sites leave the roster behind the same way, and the inliner's continuation argument is folded by the same pass.
-- Resolve stale versions in the harvest or at the roster snapshot: the replaced value has no definition left to resolve through, so the reader would need the same record anyway, and a second place would decide what a version names.
-- Give the pool's unit copy the roster and let each pass edit it: the pool copies deliberately carry no column a pass does not read, and every pass would then own roster edits.
-- Make versions mutable and rewrite them in place: decl records are shared with the parse artifact and the library cache; a rebuilt record keeps both honest and needs no codec change.
+- Patch `ElimTrivialBlockArgs` alone: the roster would still have no owner, and the inliner's continuation argument is folded by the same pass.
+- Resolve stale versions in the harvest or at the roster snapshot: the replaced value has no definition left to resolve through.
+- Give the pool's unit copy the roster: the copies deliberately carry no column a pass does not read.
+- Forward a version through an op-result replacement, keeping or forwarding its anchor: the position is lost either way (above).
+- Drop every forwarded version that repeats the one before it: in `[k@arm1, k@arm2, k@join]` neither arm dominates the join, so the join version is what makes the name readable after it.
 
 ## 4. Blast radius
 
@@ -142,14 +169,23 @@ One implementer for the primitive, the fold and the pool; the caller edits are m
 - Emitted code must be byte-identical to a compiler built from BASE: the self-compile and the `tests/debug` fixtures are compared, and `ir-specs/` moves no pin.
 - No `docs/` source describes version forwarding; the debugger reference's sentence about a local's range stays true.
 
-## 6. Candidate acceptance
+## 6. Acceptance
 
-| Case (`tests/debug/`) | Fixture | Assertion | Today |
-|---|---|---|---|
-| a loop-carried slot local whose header argument was folded reads its value inside the loop | new: the `scanFor` shape with `found` forced into a slot | at each stop on the loop-body line, `print found` answers `false`; precondition: `found` has a stack-slot row | RED: answers unavailable |
-| a slot local whose dead store of another value was removed reads unavailable after it | `deadstore` (existing fixture, new case) | at `tail`, `print limit` carries `unavailable`; never 5, never 7 | expected GREEN: a guard that the fold does not forward a dead value |
+All in `tests/debug/`.
 
-Existing cases that must stay green: the `sidecar-a-slot-local-*` family, `values-optimized-out`, `values-register-local`, `sidecar-a-shadowing-local-in-a-loop-with-a-break-ends-at-the-break`.
+| Case | Fixture | Claim |
+|---|---|---|
+| a loop-carried slot local whose header argument was folded reads its value inside the loop | `foldedheader` | `false` at every stop inside the loop; failed before the change |
+| a loop-carried slot local an inner `if` leaves alone reads its folded header value after the `if` | `mergedheader` | a `merged` version over a folded header argument reads `false`; failed before the change |
+| a loop-carried local reassigned from an inlined call reads its value while the call's argument is set up | `tickedtotal` | the old value stays readable up to the call |
+| a slot local whose dead store of another value was removed reads unavailable after it | `deadstore` | a dead value is not forwarded |
+| a local both arms assign one value shows it only after the `if` | `equalarms` | never the new value before the `if` |
+| a local reassigned a sum computed earlier shows it only after the reassignment | `resummed` | never the sum at the zeroed stop |
+| a local zeroed between two equal sums shows the sum only after the second | `zeroedsum` | the same, with nothing value-defining between the sums |
+| a local merged after both arms assign a refolded value is not shown it before the `if` | `refolded` | never the refolded value early |
+| a local incremented by a sum an inlined call computed is not shown its next value early | `nextround` | the current value or an unavailability |
+| a local reassigned in one arm from a value computed before the `if` keeps its old value on the other path | `carriagereturn` | the old value at the test and on the path that skips the arm |
+| a local bound to an identity of another value reads that value or unavailable | `identityfold` | an op-result fold forwards nothing |
 
 ## 7. Staging
 
@@ -157,10 +193,8 @@ ONE `/land`.
 
 ## 8. Open questions
 
-1. Unswitching's exit phis and branch threading's new edges are treated as redirections and forward nothing. Approve, or name a case where a version should follow one of them.
-2. `NoteFoldedRecords` resolves a version through phis for itself (`resolveThroughPhis`). It runs before the fan-out and is left as it is. Approve leaving it.
-3. `IR/Maxon/LowerMaxonToStd.maxon` is edited at one function (`substituteHoldAliases`).
+None.
 
 ## 9. Amendments
 
-None.
+- 2026-11-16, REV 2. Forwarding is limited to folded block arguments: measurement showed an op-result replacement loses the version's position (§3). Added: the folded-record rule, the narrow drop of a repeated version, notes applied in order, and `BorrowedParameterReturns`' call site as a redirection. The case "after the join the name reads the arms' value", for two arms that assign one value, belongs to the debug-range harvest and lands with [maxon-lang/maxon#118](https://github.com/maxon-lang/maxon/issues/118).
