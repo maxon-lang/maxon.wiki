@@ -462,8 +462,9 @@ where it is answered.
     ordinary rules for wherever the match sits. Model rule set core-m3w-fa11.
 
 33. **Nested matches over one payload, and four refusals made exact (user, 2026-11-13, review AF).** A match
-    nested in an arm of a match on the same union lends the payload twice, read-only, and is sound: the
-    oracle's allowance counts the enclosing match windows, and no checker rule is added. Four refusals of
+    nested in an arm of a lending match on the same union lends the payload twice, read-only, and is sound:
+    the oracle's allowance counts the enclosing match windows, and no checker rule is added. The nested lend
+    applies to lending matches only, never under a consuming match (rulings 32, 40). Four refusals of
     programs the oracle runs clean are relaxed:
     - W1: a message body may match its own linear-union or Reply-union message parameter.
     - W2: an owned arm may reassign the variable it matched once the payload is consumed. A loop may refill
@@ -560,7 +561,9 @@ where it is answered.
     ISO-VAR-CONSUME): 0 holes under both oracles on its hand corpus and gadget, and the mutation gate finds
     the hole with the consume off. Run scoped to ruling 40 at the user's direction; the full corpora ran on
     fa14. Consequence: a match nested in an arm of a match on the same isolated variable now reads a moved
-    variable (E3102), so ruling 33's nested lend no longer covers this holder (114 corpus programs).
+    variable (E3102), so ruling 33's nested lend no longer covers this holder (114 corpus programs). This is
+    intended (user, 2026-11-16): the author uses the outer arm's binding, or matches inside the variable's
+    own `modify`, where both matches lend; a nested match after the arm reassigns the variable (W2) is clean.
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
