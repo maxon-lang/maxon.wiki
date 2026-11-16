@@ -265,6 +265,11 @@ where it is answered.
     - Passing the same `unique` local twice in one call is E3102.
     - The model's interpretations I32–I47 (`capmodel/reggio/REPORT3.txt`) are adopted unless the
       user overrides one.
+    (Ruling 42: the one-call shape `bx.eat(v)` with `v` an un-opened isolated local into a parameter the callee
+    owns is a moved isolated beside the opened receiver and merges into it; an outer `var` is assigned inside a
+    window only when it holds a value type, isolated, unique and linear variables included.)
+    (Ruling 42: "stores" means the value escapes the call; a rename to a local that dies in the callee is not a
+    keep.)
 
 26. **Rules settled by red teams 9 and 10:**
     - A `unique` value converts to an interface type only if the interface is declared `is unique`; values of
@@ -501,7 +506,8 @@ where it is answered.
     the model are made exact, each behind its own switch:
     - A `spawn` whose factory cannot throw is no throw point. One whose factory may throw still is.
     - A message parameter is an owned value. A unique message parameter stored into service state, and a
-      consumed linear receiver sent, are sound. An owned linear value is isolated where it goes on only when
+      consumed linear receiver sent, are sound (ruling 42: an `isolated` message or factory parameter reaches a
+      plain slot only through `merge`). An owned linear value is isolated where it goes on only when
       its type is closed (ruling 41).
     - A `var` linear moved into a send whose hand-back is consumed and refilled in a loop is accepted.
     - Vacancy is exact: a variable that never holds a linear value on a path owes nothing there.
@@ -527,6 +533,8 @@ where it is answered.
     `match slot { case have(t) { peek(slot) } }`. Whether a call is such a lend is decided by the rules that
     govern every lend: one that keeps its argument, and a send or a spawn, move it and stay refused. The
     model's F2 refuses the moves and the copies, not the read.
+    (Ruling 42 extends this to a lend to a callee that writes through it and keeps nothing, when the statement
+    names no binding of the arm.)
 
 39. **A match over a plain union lends its payloads; only a linear union hands them over (2026-11-16).** A
     payload bound from an `isolated` slot of a union held in a plain `let`, a `var`, a parameter, a field or
@@ -599,6 +607,35 @@ where it is answered.
       0 holes. Breaking for source compiled today: H1's `Fix:` declare the plain part `isolated`, or consume
       the value where it is; H3's `Fix:` `merge` the payload, hand it to an `isolated` parameter, or match
       outside the window.
+
+42. **Six model/compiler disagreements settled, each by the one fact that decides it (user, 2026-11-16).**
+    1. A callee keeps a unique parameter only when the value escapes the call: a store into a field, element
+       or container, a record or union literal (even a local one), a capture, a return, a send or spawn, an
+       `await` or other consume, or a keeping parameter, judged through every name the callee gives it. A
+       rename (`let u = t`, `var u = t`, chains) whose names all die in the callee moves nothing in the caller.
+       Model follows the compiler; it accepts more, so a model switch, gadget, both oracles and a mutation gate.
+    2. In its own arm, the matched variable of a union with a unique payload may be lent to a callee that
+       writes through it, when the callee keeps nothing and the statement names no binding of the arm. Every
+       move, copy, keep, send, spawn, reassignment, swap and by-reference pass stays refused; an
+       isolated-payload arm stays a window. Extends ruling 38; accepts more (model switch, gadget, mutation
+       gate).
+    3. A parameter declared `isolated` reaches a plain slot only through `merge`, whoever declares it
+       (function, method, message, factory); E3196 stands. A message or factory parameter of a unique or
+       linear type with no capability word is owned plain data, and storing it is a move. Narrows fa14's
+       MSG-OWNED to ruling 36's wording. With ruling 41, an owned unique or linear parameter goes on to an
+       `isolated` position only when its type is closed.
+    4. Inside a window an outer `var` is assigned only when it holds a value type (E3204 for records, unions,
+       and isolated, unique or linear variables). Ruling 10 as written; the model follows.
+    5. A `mutable` parameter of a linear type is by reference by the marker alone, and the callee never moves
+       the value out (E3224). Rulings 14 and 24; the model follows.
+    6. SPAWN-NOTHROW with a linear factory argument, REFILL-FRESH through a loop header (one fact, one join),
+       and VACANT-COPY into a callee that sends are compiler work as ruled (36, 37), each passing the one
+       crossing check: a value crosses a thread only as the whole of its region (a fresh expression, a
+       declared-`isolated` variable, or an owned unique or linear value of a closed type). LIN-PARAM-OWNED
+       lands in ruling 41's closed form once fa16 is at 0 holes.
+    Confirmed: `bx.eat(v)` (isolated receiver, `v` an un-opened isolated local, a parameter the callee owns)
+    is allowed by ruling 10. Still refused: a non-linear isolated value into an unmarked parameter, a plain
+    linear local beside the opened receiver, and the call inside a window.
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
