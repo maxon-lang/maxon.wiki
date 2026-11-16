@@ -2,7 +2,7 @@
 
 Design issue: [#30](https://github.com/maxon-lang/maxon/issues/30) — the ruling that binds.
 
-STATUS: STAGES S0–G LANDED (G 989d7182a1); in progress: the model review loop (core-m3w-fa14, then a fresh review) and compiler agreement with the model corpus (specs/model-*.md, scripts/model-specs/); remaining: closing items, then Release
+STATUS: STAGES S0–G LANDED (G 989d7182a1); in progress: the model review loop (core-m3w-fa14 landed; next fa15 for ruling 40, then a fresh review) and compiler agreement with the model corpus (specs/model-*.md, scripts/model-specs/); remaining: closing items, then Release
 
 ## Context
 
@@ -502,7 +502,17 @@ where it is answered.
       consumed linear receiver sent, are sound.
     - A `var` linear moved into a send whose hand-back is consumed and refilled in a loop is accepted.
     - Vacancy is exact: a variable that never holds a linear value on a path owes nothing there.
-    Model rule set core-m3w-fa14.
+    Model rule set core-m3w-fa14 (capmodel 6c881bc, REPORTFA14), which also carries ruling 35's throw points,
+    ruling 38's lend, and RECOV-SWAP: swapping a local that a recovery moved is E3102 (an fa13 hole of I3/I4
+    found by its gadget g113; the compiler already refuses it). 0 holes under both oracles.
+    **Amendment to rulings 17 and 27:** within one function body the checker keeps two flow facts, and
+    nothing else about where a value came from. (a) For a plain local, whether its value is a clean one (a
+    declaration's or an assignment's) that at most one read has taken a reference out of since; a join takes
+    the more-read side, and the first read of such a value into an isolated position (an isolated
+    declaration, parameter, slot or send) recovers the local, which is then moved. (b) For a union variable,
+    vacancy: it holds a non-linear case of a linear union on every path, and then owes nothing. Neither fact
+    crosses a call or a function boundary, refines a type or survives an alias, a swap, a capture or a
+    keeping use; every other question about where a value came from stays unanalysed.
 
 37. **A vacant linear-union variable owes nothing, so passing it twice is no move (user, 2026-11-15).**
     It holds a payload-free case and owns nothing, which is consistent with ruling 33's W4.
