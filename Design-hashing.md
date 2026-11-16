@@ -1,6 +1,6 @@
 # Design: hashing
 
-STATUS: accepted. An implementation of rulings 1–3, 5, 6 and 10 exists and has not landed. It lands once it also meets rulings 4, 7 and 8. Ruling 9, where the table mixes in the seed, is not started (maxon-lang/maxon#79).
+STATUS: accepted. The implementation on a branch has not landed. It lands once it meets rulings 4, 5a, 7 and 8a. Ruling 9, where the table mixes in a second secret, is not started (maxon-lang/maxon#79).
 
 The rulings are on [the design issue](https://github.com/maxon-lang/maxon/issues/78).
 
@@ -10,16 +10,19 @@ A hash table needs a hash an attacker cannot predict. A cache key, a generated n
 
 | Need | Function | Lives |
 |------|----------|-------|
-| Hash-table keys, in-process keys | `Hasher`, seeded | inside one process |
+| A type's `hash()`, hash-table keys | `Hasher`, from the process seed, 32-bit result | inside one process |
+| In-process or stored keys under a seed the program owns | `KeyedHasher`, from a `HashSeed`, 64-bit digest | beside its seed, on one tier |
 | Anything that crosses a process, host or file | SHA-256, truncated where short | anywhere |
 
 There is no fixed-function non-cryptographic hash in the standard library.
 
 ## The seed
 
-A process draws 64 bits from the operating system before `main`. `String.hash()`, `Character.hash()`, `Array.hash()` and every `Hasher` fold start from it. No public API returns its bits, and a fold with no steps does not return it. `HashSeed.random()` draws a seed that a program owns and may store beside the digests it made; the compiler's library cache keeps its own seed this way.
+A process draws 64 bits from the operating system before `main`. `Hasher` folds from it, and with it `String.hash()`, `Character.hash()` and `Array.hash()`. A process fold has no observable state. `Hasher` finalizes to a 32-bit `HashValue`, and it has no empty state, no resume and no 64-bit digest. No public API returns the process seed, or anything a process fold can be continued from (ruling 8a).
 
-`Map` and `Set` mix the process seed into the slot spread, so integer, float and user-hashed keys are covered too. This is not started; until it lands, collision resistance covers byte-hashed keys only.
+`KeyedHasher` folds from a `HashSeed` the program draws with `HashSeed.random()` or reads with `fromBytes`. Its states and 64-bit digests are the program's to store beside that seed; the compiler's library cache keeps its seed this way. `MAXON_HASH_SEED` pins the process seed only, and `HashSeed.random()` is always fresh.
+
+`Map` and `Set` mix a second secret into the slot spread, so integer, float and user-hashed keys are covered too. This is not started; until it lands, collision resistance covers byte-hashed keys only.
 
 ## Tiers
 
