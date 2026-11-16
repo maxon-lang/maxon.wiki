@@ -247,7 +247,10 @@ where it is answered.
       if either is).
     - Inside `acquire a, b` with possibly-same states, a held read-only operand of one state while another is
       opened in the same statement is accepted (holds keep it alive).
-    - Runtime obligation: a promise cell is resolved atomically when a sendable promise crosses threads.
+    - Runtime obligation: a promise cell is resolved atomically when a sendable promise crosses threads. A
+      `sendable` bound takes a value, a service handle, or an `immutable` type that is not `unique` and whose
+      graph the share walk accepts; a function type, an interface type and a promise never meet it (ruling of
+      2026-11-16 on #30).
 24. **Rules settled by the reggio2 fix round:**
     - A `mutable isolated T` (or `mutable` unique-type) parameter may be opened, swapped or replaced in the
       callee, but never moved out or aliased (otherwise the caller's variable names a region another thread owns).
@@ -1886,7 +1889,10 @@ fixes one capability.
   read); `remove`, `pop` or `swap` take it out; `for` over such a container yields lent elements.
 - **`swap`, a send of an `isolated` and `freeze`** need a writable reference to what holds it.
 - **Exits:** a value leaving a `modify` block by any exit must be a value, `immutable` or a fresh `isolated`.
-- **`freeze x`** (`isolated` → `immutable`) reuses the share walk, marks every box SHARED and flips string buffers.
+- **`freeze x`** (`isolated` → `immutable`) reuses the share walk, marks every box SHARED and flips string buffers
+  (ruling 46: in a program that lowers a service start; a value crosses strands only through a service, so in a
+  program with no service start `freeze`, `SharedValue.publish` and a registration mark the concrete records they
+  walk, a conformer held at an interface type keeps a plain count, and E3171 is judged for promises only).
   **`merge x`** (`isolated` → mut) moves the region into the open
   one. **`swap path with v`** returns the old `isolated`.
 - **Viewpoint adaptation** follows Reggio's Table 2 (a mutable field read through immutable is immutable; through read-only,
@@ -1895,7 +1901,9 @@ fixes one capability.
   routing exists (`maxon-bin/Compiler/Runtime/MmRuntime.maxon:193-221`, `:2292-2330`). The plain-count invariant
   becomes: a COUNTED box is in one region, a region is open in at most one window, and an `isolated` crosses threads
   only through a release/acquire edge (a send, a cown hand-off, a promise result). The send share walks and the
-  `__sole_<T>` exit-96 walk are deleted.
+  `__sole_<T>` exit-96 walk are deleted. A green thread and its `async` coroutines are one strand and only a
+  service start makes another (ruling 46), so with no service start a plain count is exact; the compiler
+  asserts at the service-start door that the program was counted as spawning.
 - **E4014 (no type cycles) stays.**
 
 ### Coroutines and the capmodel holes H1–H3
@@ -1985,7 +1993,8 @@ the hazards are interleaving at a wait.
   sticky `String` count work there.
 - **What stays:** services, `spawn`, `export` messages and `default` service keys. `SharedValue with T` remains
   the atomic cell for `immutable` or value T (over a type parameter, only one bounded `sendable`: E3171 at a nested
-  `typealias X = SharedValue with T` without `where T is sendable`, E3215 per instantiation); `stdlib/OwnerLatch.maxon` keeps working, and its wait counts as a wait.
+  `typealias X = SharedValue with T` without `where T is sendable`, E3215 per instantiation; the cell then behaves
+  as the cell over the concrete argument); `stdlib/OwnerLatch.maxon` keeps working, and its wait counts as a wait.
 
 ### Editor support: the capability on hover
 
