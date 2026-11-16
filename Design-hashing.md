@@ -48,6 +48,8 @@ A run is reproduced by its seed and its tier together.
 
 Both variables are read by the hash runtime, which a program contains only when it hashes. Such a program validates both before `main`; a program that hashes nothing does not read them and runs whatever they hold (ruling 5a).
 
+A pinned seed is not a secret: it stays in the environment, the program can read it, and child processes inherit it. A process running under a pin has no collision resistance against anyone who knows the pin, so a deployed program is not pinned. How a pin maps to the process fold is unspecified beyond "same seed, tier and program, same hashes" (ruling 8b).
+
 ## Tests
 
 A suite run is never pinned. `spec-test` and `maxon test` draw one seed per run, pass it to every program that does not pin its own, and print the seed and the tier with every failure.
