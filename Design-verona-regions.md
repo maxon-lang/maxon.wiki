@@ -696,6 +696,13 @@ where it is answered.
     3. In a lend from a field path (`match h.u`, `for t in h.xs`) the whole root `h` is the holder: read-only
        for the lend, and not passed to a callee that writes it. Ruling 42 item 2's writing lend is of the
        matched union itself, never of the record that holds it.
+    **Addendum (user, 2026-11-16):** point 3's holder is read-only only where something is lent: in a `match`
+    arm that binds a payload (decided per arm; an arm that binds nothing, or names a payload case without
+    binding it, lends nothing) and in a lending `for` body. An arm over an `isolated` payload case is a window
+    whether or not it names the payload (ruling 27). Point 1's closed unique argument is a clean input only
+    outside a window: not when read from a slot, not an acquired state or reached from one, and not inside an
+    open window (`modify`, `acquire`, a one-call or one-statement open, an isolated-payload arm), since a
+    callee may move its isolated or unique parts into a result that would then leave the window.
     Model rule set core-m3w-fa19 (capmodel 02684ae, REPORTFA19) carries ruling 43 and LEND-CLOSED; red team
     AL (a3c85c3) found a `cond` of unique locals getting past LEND-CLOSED (the compiler refuses it), repaired
     in fa20.
