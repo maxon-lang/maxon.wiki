@@ -43,6 +43,8 @@ A digest depends on the seed, the steps and the tier. A third tier needs a suppo
 
 A run is reproduced by its seed and its tier together.
 
+Both variables are read by the hash runtime, which a program contains only when it hashes. Such a program validates both before `main`; a program that hashes nothing does not read them and runs whatever they hold (ruling 5a).
+
 ## Tests
 
 A suite run is never pinned. `spec-test` and `maxon test` draw one seed per run, pass it to every program that does not pin its own, and print the seed and the tier with every failure.
