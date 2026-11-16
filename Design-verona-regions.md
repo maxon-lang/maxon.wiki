@@ -527,9 +527,26 @@ where it is answered.
     reference, and says nothing about the payload's region. Ruled out: any owned hand-over inferred from how
     a plain union was built or used. A match's mode is decided by the subject's type and capability alone,
     and ruling 27's list of where an `isolated` value comes from gains no entry. Unchanged: rulings 32-34, and
-    whether a binding match consumes a `let` union's name at the ownership layer. Not decided: the match of a
-    non-linear union held in an `isolated` variable. Breaking change, `Fix:` open the payload in the arm, or
-    `swap` it out of a `var` payload slot.
+    whether a binding match consumes a `let` union's name at the ownership layer. A non-linear union held in
+    an `isolated` variable is ruling 40. Breaking change, `Fix:` open the payload in the arm, or keep the
+    union in an `isolated` variable and match it there (ruling 40); Maxon has no `var` payload slot.
+
+40. **A bare match on an un-opened isolated variable moves the union and hands its payloads over as owned
+    (user, 2026-11-16).** A bare `match` whose subject is an un-opened `isolated` local, `isolated`
+    parameter or message parameter holding any union consumes the variable (a later read is E3102); every
+    payload is a fresh owned value, and ruling 34's merge and I4 apply. Inside the variable's own `modify`
+    block it is open region data, so the match lends (ruling 39). A union in an `isolated` field or element
+    is a slot, never consumed, and stays under ruling 20. Ruling 32's argument holds because an `isolated`
+    variable is linear (ruling 27), so the consumed union has no alias; the mode is still decided by the
+    subject's capability alone. Amends rulings 10 and 20 for this holder and extends ruling 32. Owed before
+    the compiler changes: a switch in a rule set after fa14; 0 counterexamples under both oracles on every
+    corpus, red-team suite and the self-tests, plus a 20k all-gadget campaign; a new gadget over non-linear
+    unions in isolated locals, parameters and message parameters, matched bare, in their own `modify`, in
+    another window, in a loop and a `try`, as a `cond` subject, nested, with ruling 38's lend (refused for a
+    consumed subject), and with the payload stored, sent, frozen, merged and passed twice; a mutation gate
+    (consume off, the oracle reports the hole); a verdict diff against fa14; a fresh red-team round. The
+    compiler already takes the owned path for this holder; what changes is that inside the variable's own
+    `modify` the match lends.
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
