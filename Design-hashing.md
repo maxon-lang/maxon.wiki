@@ -1,6 +1,6 @@
 # Design: hashing
 
-STATUS: accepted. The seeded runtime, tiers, variables, harness seeding and SHA-256 digests are on a branch that lands under rulings 1–10. Ruling 11 as amended by ruling 11a (2026-11-16) replaces the hash surface that branch ships. Its work is planned as #108, then #112 and #109 (never at the same time), then #79, then #110, with #107 after #109. None of it is started.
+STATUS: accepted. The seeded runtime, tiers, variables, harness seeding and SHA-256 digests are on a branch that lands under rulings 1–10. Ruling 11 as amended by ruling 11a (2026-11-16) replaces the hash surface that branch ships. Its work is planned as #108, then #112 and #109 (never at the same time), then #79, then #110, with #107 after #109. None of it is started. Ruling 11.6a (2026-11-16): `HashSeed.random()` still ignores a pinned `MAXON_HASH_SEED` until #162 lands.
 
 The rulings are on [the design issue](https://github.com/maxon-lang/maxon/issues/78).
 
@@ -94,7 +94,7 @@ A tuple of `Hashable` elements is a key. A type that writes `equals` and no `has
 
 ## The seed
 
-A process draws a secret from the operating system before `main`. Each table draws its own seed from it when the table is created, and a clone keeps its source's seed. No API returns a table's seed or a key's hash.
+A process draws a secret from the operating system before `main`. Each table draws its own seed from it when the table is created, and a clone keeps its source's seed. No API returns a table's seed or a key's hash. One hidden generator, keyed by the startup secret, gives the n-th table seed and, under a pin, the n-th `HashSeed.random()`; its output is a fixed function of the pin and the draw's index, independent of the tier, and its draw is safe across workers. Unpinned, `HashSeed.random()` is operating-system entropy (ruling 11.6a).
 
 `Hasher` folds from a `HashSeed`: a fresh `HashSeed.random()` unless the program passes its own. A program passes its own seed to reproduce or store a fold; `toBytes` and `fromBytes` let it keep the seed beside its digests. The compiler's library cache does this. `Hasher.combineValue` drives `value.hash` with a sink over the `Hasher`'s own state.
 
@@ -163,6 +163,8 @@ The other codes:
 - An enum that names one of the three interfaces, or declares one of the members, is refused.
 
 ## The compiler
+
+The library cache's digest seed is an ordinary `HashSeed.random()`, stored beside its digests; the compiler has no pin logic of its own. Under a pinned `MAXON_HASH_SEED` a cold cache root's seed is the pin's n-th seed, the same on every run; unpinned it is fresh entropy. A root that holds a seed file uses it, pinned or not: the file is the root's only persistent pin. A root first written under a pin has a seed known to whoever knows the pin, so such a root is a test's or a measurement's (ruling 11.6a).
 
 Compiler output is byte-identical under every seed, both the executable and the debug file. Emitters walk registries in name order, never table order, and a `tests/cli` gate builds one program under two seeds and compares the output. Names that reach output (generic instance names, tuple and type-parameter tokens, the build-id) and `--shard` are truncated SHA-256.
 
