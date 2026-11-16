@@ -109,7 +109,9 @@ What exists today, which the design builds on rather than replaces:
     `public` one is visible to the dependents of the extending package, and never to the package that
     declares the type. A conformance of a type to an interface is declared in the type's package or in
     the interface's package and nowhere else; the error names both places. An extension never replaces a
-    member its type already has.
+    member its type already has. A member the compiler supplies to a type (a payload-free enum's `hash` and
+    `equals`, a struct's or union's `clone`) is a member the type already has. Only the type's own package
+    may declare one in its place; an extension in any other package that declares it is refused (E3006).
 
 14. **The link selects and places; it changes no package's code.** One serial step joins the packages'
     images: symbols across packages, instance deduplication, dead-function elimination, data layout,
@@ -141,6 +143,9 @@ What exists today, which the design builds on rather than replaces:
   does not. The refusal of a library member spelled like a contested type name goes away.
 - Emitted function order changes in every image (ruling 15).
 - A conformance declared in a third package is refused (ruling 13).
+- An extension in a higher layer that declares a compiler-supplied member of a lower layer's type
+  (`hash`/`equals` on a payload-free enum, `clone` on a struct or union) is refused; rename the method
+  or wrap the type (ruling 13, stage 0).
 
 Each lands with its `RELEASE_NOTES.md` entry when it makes source that compiled stop compiling.
 
@@ -151,7 +156,7 @@ it raises is a question on #36.
 
 | Stage | Change | What it buys |
 |---|---|---|
-| 0 | **Sealing is enforced where layers exist today.** A library file never sees a declaration from a layer above it (#28); a name the program and the library both declare does not decline the library baseline (#37). | Two silent wrong answers closed; the cold path for overlapping programs gone. |
+| 0 | **Sealing is enforced where layers exist today.** A library file never sees a declaration from a layer above it (#28), and a layer above a type's own may not declare a member the compiler supplies to it (#28); a name the program and the library both declare does not decline the library baseline (#37). | Two silent wrong answers closed; the cold path for overlapping programs gone. |
 | 1 | **The library never renames.** Package-qualified symbols; a program's shadowing declaration takes its own identity. | The library's parse stops depending on which names a program redeclares. |
 | 2 | **The language.** The marker, the dependency graph and its three errors, `public` across the boundary, bare and qualified names across packages, the conformance rule. A report of the package graph of a tree is its instrument. Packages are still compiled together. | The boundary exists and is checked; the compiler's own source can start to be cut. |
 | 3 | **A fixed id space per package, and whole-package bodies.** A package's ids are numbered before any dependent's; every body is built. | Library parses need no rebase, and their cache key loses the program's reach. |
