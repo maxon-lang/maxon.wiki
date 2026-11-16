@@ -162,3 +162,10 @@ None. The App and its two secrets are created by the user.
   - `/land`'s push rules.
   - Deterministic `S` and `P` replace the bundle artifact.
 
+
+## Amendments A13–A14 (2026-11-16)
+
+The ruling on maxon-lang/maxon#80 adds two amendments:
+
+- **A13:** `main` is re-checked at the start of every job and between chain-walk steps, and the publish check stays authoritative.
+- **A14:** an in-progress, non-rehearsal chain run of `land.yml` is the hold. `scripts/land.sh` reports it, and `/land` checks it before its rebase and before `git push origin main`. No stored marker exists.
