@@ -556,7 +556,11 @@ where it is answered.
     consumed subject), and with the payload stored, sent, frozen, merged and passed twice; a mutation gate
     (consume off, the oracle reports the hole); a verdict diff against fa14; a fresh red-team round. The
     compiler already takes the owned path for this holder; what changes is that inside the variable's own
-    `modify` the match lends.
+    `modify` the match lends. Model rule set core-m3w-fa15 (capmodel 3dfb24c, REPORTFA15, switch
+    ISO-VAR-CONSUME): 0 holes under both oracles on its hand corpus and gadget, and the mutation gate finds
+    the hole with the consume off. Run scoped to ruling 40 at the user's direction; the full corpora ran on
+    fa14. Consequence: a match nested in an arm of a match on the same isolated variable now reads a moved
+    variable (E3102), so ruling 33's nested lend no longer covers this holder (114 corpus programs).
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
