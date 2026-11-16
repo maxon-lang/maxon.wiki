@@ -655,6 +655,11 @@ where it is answered.
     item 1 a swap out of a renamed local and a by-reference pass of one are keeps, and "bound" reads "bound
     or assigned" (`var u = t2; u = t; h.k = u` keeps `t`). Item 2's arm-binding exclusion (E3102) stays on
     ruling 18's ground (`g(r, y: r.file)`): a callee cannot know two parameters reach one unique value.
+    Model rule set core-m3w-fa18 (capmodel f36d82d, REPORTFA18): red team AJ (0c6729a) found that a
+    by-reference isolated parameter could be opened inside another object's window; under ruling 41's general
+    rule it is the caller's variable and an outer root in every window of its callee (BYREF-STANDING,
+    C-HOLDER; the compiler had the same hole, E3199 now). The addendum's swap rule is OUTER-SWAP (C-OUTER).
+    Both only refuse; 0 holes under both oracles.
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
