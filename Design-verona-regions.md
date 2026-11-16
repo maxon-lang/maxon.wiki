@@ -607,6 +607,12 @@ where it is answered.
       0 holes. Breaking for source compiled today: H1's `Fix:` declare the plain part `isolated`, or consume
       the value where it is; H3's `Fix:` `merge` the payload, hand it to an `isolated` parameter, or match
       outside the window.
+    - Model rule set core-m3w-fa16 (capmodel 2fccd44, REPORTFA16; switches LIN-CLOSED and PAYLOAD-STANDING):
+      0 holes under both oracles on hand_ai7, its hand corpora and gadgets g118/g119; each switch off
+      reports H1/H3; nothing moves from refused to accepted. Gates narrowed to ruling 41 at the user's
+      direction. PAYLOAD-STANDING also closes rename-door holes that predate ruling 40 (`let p as isolated =
+      o` or an isolated-returning call inside a window, then `modify p`), and refuses opening an
+      I4-recovered plain payload inside another window.
 
 42. **Six model/compiler disagreements settled, each by the one fact that decides it (user, 2026-11-16).**
     1. A callee keeps a unique parameter only when the value escapes the call: a store into a field, element
