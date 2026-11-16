@@ -295,7 +295,8 @@ where it is answered.
     - **An `isolated` value comes from three places only:** an expression whose inputs are all clean (ruling 17),
       recovered at that one expression where an `isolated` position asks for it; a `swap`, `pop` or `remove` out of
       an `isolated` slot; a parameter, result, field or local declared `isolated` (ruling 15). An `isolated`
-      temporary handed to an unmarked parameter is merged there.
+      temporary handed to an unmarked parameter is merged there. Rulings 36 and 41 add a bounded fourth: an
+      owned linear parameter or consuming receiver of a closed type.
     - **The window rule** (ruling 10) holds for `modify`, the one-call open, the one-statement open, a `for` or
       `match` that lends `isolated` or `unique` elements or payloads, and an `acquire` block.
     - **`acquire` adds nothing beyond ruling 12.** Each acquired state is an `isolated` region held in place;
@@ -500,7 +501,8 @@ where it is answered.
     the model are made exact, each behind its own switch:
     - A `spawn` whose factory cannot throw is no throw point. One whose factory may throw still is.
     - A message parameter is an owned value. A unique message parameter stored into service state, and a
-      consumed linear receiver sent, are sound.
+      consumed linear receiver sent, are sound. An owned linear value is isolated where it goes on only when
+      its type is closed (ruling 41).
     - A `var` linear moved into a send whose hand-back is consumed and refilled in a loop is accepted.
     - Vacancy is exact: a variable that never holds a linear value on a path owes nothing there.
     Model rule set core-m3w-fa14 (capmodel 6c881bc, REPORTFA14), which also carries ruling 35's throw points,
@@ -564,6 +566,39 @@ where it is answered.
     variable (E3102), so ruling 33's nested lend no longer covers this holder (114 corpus programs). This is
     intended (user, 2026-11-16): the author uses the outer arm's binding, or matches inside the variable's
     own `modify`, where both matches lend; a nested match after the arm reassigns the variable (W2) is clean.
+    An isolated payload keeps the scrutinee variable's standing against every open window (ruling 41).
+
+41. **A linear value is isolated only when its type is closed, and an owned payload keeps the standing of the
+    variable it was matched out of (user, 2026-11-16, red team AI).**
+    - **Part 1 (H1).** An owned parameter of a linear type, or a `consuming self` receiver, goes where an
+      `isolated` value goes (an `isolated` parameter, declaration, slot or result, a send, `merge`) only when
+      its type is **closed**: every field and payload in its closure is a value, declared `immutable` or
+      `isolated`, a service handle, a region-less handle ruling 17 counts as clean, or a `unique` or linear
+      type that is itself closed. A plain record, array or union, a function value, an interface value or a
+      type parameter is a plain part. An owned linear value of a type that is not closed is ordinary data of
+      its region: matched, finalized, or moved to another plain linear position; an `isolated` position
+      refuses it with the recovery refusal, naming the plain part. One predicate per type decides it, and
+      every door that treats a linear value as its whole region asks it (linear parameter, consuming
+      receiver, linear message parameter, a failed send's hand-back). Why: linearity makes the box unique,
+      not the region closed; a builder may go on naming a plain part (`let b = Bx(1); let m = Mp.m1(b);
+      relay(m); b.n = 5`). Ruled out: a fresh or isolated payload required at construction; refusing such a
+      type's declaration; windows on every access. A message parameter stays owned because every send checks
+      its argument as a closed region. Not decided: the owned path for a linear local of a closed type.
+    - **Part 2 (H3).** The payload a consuming match (rulings 32, 40) binds from an `isolated` slot is owned and
+      keeps the standing of the variable it was matched out of. Declared outside the innermost open window,
+      it is an outer isolated value there and is not opened (no `modify`, one-call or one-statement open;
+      C-HOLDER, E3199), but still goes where an `isolated` value goes. The standing is transitive through a
+      payload's payloads; the bare match inside the window stays accepted; plain payloads stay under ruling
+      34. In general no binding declared inside a window makes an older region a window local: a move into a
+      new local, an `isolated` call result the value was moved into, a hand-back, a match payload. Why:
+      ruling 40's "fresh owned value" means no alias, not born in the window. Ruled out: refusing the bare
+      match in a window; merging the payload into the window at the bind.
+    - Both parts only refuse. Model round 18 (core-m3w-fa16) carries both with H2's may-throw oracle fix, the
+      fix round's light gates in full under both oracles, a gadget per part, a mutation gate, a verdict diff
+      against fa15, and a fresh red-team round. A refusing compiler change may land once fa16's gates are at
+      0 holes. Breaking for source compiled today: H1's `Fix:` declare the plain part `isolated`, or consume
+      the value where it is; H3's `Fix:` `merge` the payload, hand it to an `isolated` parameter, or match
+      outside the window.
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
