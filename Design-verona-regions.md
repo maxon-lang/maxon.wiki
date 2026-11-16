@@ -642,6 +642,12 @@ where it is answered.
     Confirmed: `bx.eat(v)` (isolated receiver, `v` an un-opened isolated local, a parameter the callee owns)
     is allowed by ruling 10. Still refused: a non-linear isolated value into an unmarked parameter, a plain
     linear local beside the opened receiver, and the call inside a window.
+    Model rule set core-m3w-fa17 (capmodel 44a87d5, REPORTFA17; switches RENAME-DIES, ARM-WRITE-LEND,
+    ISO-PARAM-MERGE, OUTER-VAL-ONLY, LIN-MUT-BYREF): 0 holes under both oracles on its hand corpus and
+    gadgets g120/g121; gates narrowed to ruling 42. Assigning between parameter-class locals now moves the
+    value, closing an fa16 hole (`var u = t2; u = t; h.k = u`). A swap out of, or a by-reference pass of, a
+    renamed local counts as a keep. Item 2's arm-binding exclusion carries the compiler's E3102 but closes no
+    hole the model can see (with it off, the oracle runs the five programs clean).
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
