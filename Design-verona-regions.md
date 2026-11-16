@@ -648,6 +648,13 @@ where it is answered.
     value, closing an fa16 hole (`var u = t2; u = t; h.k = u`). A swap out of, or a by-reference pass of, a
     renamed local counts as a keep. Item 2's arm-binding exclusion carries the compiler's E3102 but closes no
     hole the model can see (with it off, the oracle runs the five programs clean).
+    **Addendum (user, 2026-11-16):** (i) item 4 refuses every outer `var` that does not hold a value type
+    (ruling 14's list: numbers, `bool`, enums, `String`), `immutable`, handle and promise variables included;
+    relaxing it is Backlog #127. (ii) Inside a window an outer non-value `var` is not assigned, not swapped,
+    and not passed by reference to a parameter that may replace it: one rule for every rebinding. (iii) In
+    item 1 a swap out of a renamed local and a by-reference pass of one are keeps, and "bound" reads "bound
+    or assigned" (`var u = t2; u = t; h.k = u` keeps `t`). Item 2's arm-binding exclusion (E3102) stays on
+    ruling 18's ground (`g(r, y: r.file)`): a callee cannot know two parameters reach one unique value.
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
