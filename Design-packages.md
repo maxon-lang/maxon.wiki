@@ -109,11 +109,13 @@ What exists today, which the design builds on rather than replaces:
     `public` one is visible to the dependents of the extending package, and never to the package that
     declares the type. A conformance of a type to an interface is declared in the type's package or in
     the interface's package and nowhere else; the error names both places. An extension never replaces a
-    member its type already has. A member the compiler supplies to a type (a payload-free enum's `hash` and
-    `equals`, a struct's or union's `clone`) is a member the type already has. Only the type's own package
-    may declare one in its place; an extension in any other package that declares it is refused (E3006). An interface
-    extension's member is a default: it is not published onto a conformer that declares the member or to
-    which the compiler supplies it, in any package, and that is not an error.
+    member its type already has. A member the compiler supplies to a type is a member the type already has.
+    The roster is `equals`, `compare` and `hash` wherever the type's verdict supplies them, plus `clone`.
+    Only the type's own package may declare one in its place; an extension in any other package that
+    declares it is refused (E3006). An interface extension's member is a default: it is not published onto
+    a conformer that declares the member or to which the compiler supplies it, in any package, and that is
+    not an error. An interface extension's default named `equals`, `compare`, `hash` or `clone` is never a
+    type's member.
 
 14. **The link selects and places; it changes no package's code.** One serial step joins the packages'
     images: symbols across packages, instance deduplication, dead-function elimination, data layout,
@@ -146,7 +148,7 @@ What exists today, which the design builds on rather than replaces:
 - Emitted function order changes in every image (ruling 15).
 - A conformance declared in a third package is refused (ruling 13).
 - An extension in a higher layer that declares a compiler-supplied member of a lower layer's type
-  (`hash`/`equals` on a payload-free enum, `clone` on a struct or union) is refused; rename the method
+  (`equals`, `compare` or `hash` where the type's verdict supplies it, `clone` on a struct or union) is refused; rename the method
   or wrap the type (ruling 13, stage 0).
 
 Each lands with its `RELEASE_NOTES.md` entry when it makes source that compiled stop compiling.
