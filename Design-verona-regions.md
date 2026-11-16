@@ -305,7 +305,7 @@ where it is answered.
       temporary handed to an unmarked parameter is merged there. Rulings 36 and 41 add a bounded fourth: an
       owned linear parameter or consuming receiver of a closed type.
     - **The window rule** (ruling 10) holds for `modify`, the one-call open, the one-statement open, a `for` or
-      `match` that lends `isolated` elements or payloads, and an `acquire` block (ruling 43: a lend of a unique,
+      `match` arm that binds an `isolated` element or payload, and an `acquire` block (ruling 43: a lend of a unique,
       non-isolated payload or element is not a window).
     - **`acquire` adds nothing beyond ruling 12.** Each acquired state is an `isolated` region held in place;
       one is open at a time; a call that only reads a state opens nothing and its result is read-only; a region
@@ -698,8 +698,9 @@ where it is answered.
        matched union itself, never of the record that holds it.
     **Addendum (user, 2026-11-16):** point 3's holder is read-only only where something is lent: in a `match`
     arm that binds a payload (decided per arm; an arm that binds nothing, or names a payload case without
-    binding it, lends nothing) and in a lending `for` body. An arm over an `isolated` payload case is a window
-    whether or not it names the payload (ruling 27). Point 1's closed unique argument is a clean input only
+    binding it, lends nothing) and in a lending `for` body. Corrected (user, 2026-11-16): an arm that binds no
+    payload opens no window whatever the payload's capability; an arm that binds an `isolated` payload is a
+    window (ruling 27's bullet reads "a `for` or `match` arm that binds an `isolated` element or payload"). Point 1's closed unique argument is a clean input only
     outside a window: not when read from a slot, not an acquired state or reached from one, and not inside an
     open window (`modify`, `acquire`, a one-call or one-statement open, an isolated-payload arm), since a
     callee may move its isolated or unique parts into a result that would then leave the window.
