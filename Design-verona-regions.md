@@ -2173,7 +2173,8 @@ cannot run there.
     value-like) — `FilePath`, `LogLevel`, `LimbSlots` — counts as a value for capabilities (ruling 29 extended):
     `immutable`/`isolated` over it mean the type itself, it needs no `freeze` to enter an immutable slot, and a send
     shares it like a `String` (crossing threads it still goes through the share walk / an atomic count, so a plain
-    count is never stepped by two threads). Model-check note owed to the after-plan review.
+    count is never stepped by two threads). This holds in a tuple element too: `(immutable P, W)` is the type `(P, W)`
+    (#98 rule 6). Model-check note owed to the after-plan review.
   - **Mixed-source results are read-only (user, 2026-11-07):** an unmarked result whose return paths mix frozen data
     (including the function's own frozen data, e.g. a SharedValue-held base) with mutable data is read-only (paused)
     for the caller, extending M1's "all immutable with another path → read-only" to internal frozen sources (instead
