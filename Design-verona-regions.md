@@ -271,6 +271,7 @@ where it is answered.
     window only when it holds a value type, isolated, unique and linear variables included.)
     (Ruling 42: "stores" means the value escapes the call; a rename to a local that dies in the callee is not a
     keep.)
+    (Ruling 44: a unique argument, lent or kept, is a clean input only when its type is closed.)
 
 26. **Rules settled by red teams 9 and 10:**
     - A `unique` value converts to an interface type only if the interface is declared `is unique`; values of
@@ -589,7 +590,8 @@ where it is answered.
       its region: matched, finalized, or moved to another plain linear position; an `isolated` position
       refuses it with the recovery refusal, naming the plain part. One predicate per type decides it, and
       every door that treats a linear value as its whole region asks it (linear parameter, consuming
-      receiver, linear message parameter, a failed send's hand-back). Why: linearity makes the box unique,
+      receiver, linear message parameter, a failed send's hand-back; ruling 44 adds the clean-call door). Why:
+      linearity makes the box unique,
       not the region closed; a builder may go on naming a plain part (`let b = Bx(1); let m = Mp.m1(b);
       relay(m); b.n = 5`). Ruled out: a fresh or isolated payload required at construction; refusing such a
       type's declaration; windows on every access. A message parameter stays owned because every send checks
@@ -678,6 +680,27 @@ where it is answered.
     part of a lent unique value may be stored in outer data, which is safe across threads only because of the
     crossing check (rulings 29, 41, 42; #119). Model: switches for the arm and the `for` body, narrow round.
     The compiler already accepts these; the language reference states the rule with or after the #119 fix.
+
+44. **A unique argument is a clean input only when its type is closed; reading a plain part out of a lent
+    unique value is not a keep (user, 2026-11-16).**
+    1. LEND-CLOSED: a unique argument, lent or kept, is a clean input of a call (ruling 17) only when its type
+       is closed (ruling 41 part 1's predicate). A call given a unique argument whose type has a plain part is
+       not a clean call, and its result does not go where an `isolated` value is wanted (E3200, the model's
+       C-RECOVER). Evidence: `fn stash(t Tq) returns Ko { let o = Ko(Bx(0)); o.keep = t.b; return o }`, then
+       `let k as isolated = stash(q); send k; q.b.n = 3` was a region-edge in fa18. Amends ruling 17's clean
+       inputs and extends ruling 41's doors; it only refuses.
+    2. Ruling 42 item 1 judges the unique value itself: a plain part read out of a lent unique parameter
+       (`t.b`) is ordinary region data, and storing or returning it is not a keep (a unique part cannot be
+       read out, E3214). So `stash` lends `q`: `let o = stash(q); q.b.n = 3` is accepted, and `let k as
+       isolated = stash(q)` is refused by point 1.
+    3. In a lend from a field path (`match h.u`, `for t in h.xs`) the whole root `h` is the holder: read-only
+       for the lend, and not passed to a callee that writes it. Ruling 42 item 2's writing lend is of the
+       matched union itself, never of the record that holds it.
+    Model rule set core-m3w-fa19 (capmodel 02684ae, REPORTFA19) carries ruling 43 and LEND-CLOSED; red team
+    AL (a3c85c3) found a `cond` of unique locals getting past LEND-CLOSED (the compiler refuses it), repaired
+    in fa20.
+    (Ruling 44: in a lend from a field path the whole root is the holder; LEND-CLOSED is the crossing check
+    this ruling relies on.)
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
