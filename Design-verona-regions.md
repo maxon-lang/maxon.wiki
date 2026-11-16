@@ -272,6 +272,8 @@ where it is answered.
     (Ruling 42: "stores" means the value escapes the call; a rename to a local that dies in the callee is not a
     keep.)
     (Ruling 44: a unique argument, lent or kept, is a clean input only when its type is closed.)
+    (Ruling 45: `modify` takes a local, parameter or field path; on a temporary it is refused with the
+    no-holder refusal, E3199.)
 
 26. **Rules settled by red teams 9 and 10:**
     - A `unique` value converts to an interface type only if the interface is declared `is unique`; values of
@@ -323,7 +325,8 @@ where it is answered.
       reference.
     - Block locals inside a window may point into the open region; they never leave it.
     - The variable rooting an open path, a lend or a matched union keeps its value inside the window or arm: it is
-      not reassigned, rebound, swapped or passed by reference there.
+      not reassigned, rebound, swapped or passed by reference there (ruling 45: in a window, a lending `for` body,
+      or an arm that binds a payload).
     - A result through an interface or function value never adapts and is never fresh.
     - A generic conformer is checked per instantiation, where it converts.
     - Dropping a tied promise before its consuming `await` is refused: reassigning it, a swap or pop whose result
@@ -554,6 +557,8 @@ where it is answered.
     whether a binding match consumes a `let` union's name at the ownership layer. A non-linear union held in
     an `isolated` variable is ruling 40. Breaking change, `Fix:` open the payload in the arm, or keep the
     union in an `isolated` variable and match it there (ruling 40); Maxon has no `var` payload slot.
+    (Ruling 45 replaces the "Unchanged" line on the ownership-layer consume: a lending match never consumes its
+    subject.)
 
 40. **A bare match on an un-opened isolated variable moves the union and hands its payloads over as owned
     (user, 2026-11-16).** A bare `match` whose subject is an un-opened `isolated` local, `isolated`
@@ -578,6 +583,8 @@ where it is answered.
     intended (user, 2026-11-16): the author uses the outer arm's binding, or matches inside the variable's
     own `modify`, where both matches lend; a nested match after the arm reassigns the variable (W2) is clean.
     An isolated payload keeps the scrutinee variable's standing against every open window (ruling 41).
+    (Ruling 45: the subject is an un-opened `isolated` variable or temporary, and it is moved at the head whether
+    or not an arm binds.)
 
 41. **A linear value is isolated only when its type is closed, and an owned payload keeps the standing of the
     variable it was matched out of (user, 2026-11-16, red team AI).**
@@ -590,7 +597,8 @@ where it is answered.
       its region: matched, finalized, or moved to another plain linear position; an `isolated` position
       refuses it with the recovery refusal, naming the plain part. One predicate per type decides it, and
       every door that treats a linear value as its whole region asks it (linear parameter, consuming
-      receiver, linear message parameter, a failed send's hand-back; ruling 44 adds the clean-call door). Why:
+      receiver, linear message parameter; ruling 44 adds the clean-call door). A failed send's hand-back is an
+      `isolated` binding whatever its closure (ruling 45). Why:
       linearity makes the box unique,
       not the region closed; a builder may go on naming a plain part (`let b = Bx(1); let m = Mp.m1(b);
       relay(m); b.n = 5`). Ruled out: a fresh or isolated payload required at construction; refusing such a
@@ -704,6 +712,36 @@ where it is answered.
     outside a window: not when read from a slot, not an acquired state or reached from one, and not inside an
     open window (`modify`, `acquire`, a one-call or one-statement open, an isolated-payload arm), since a
     callee may move its isolated or unique parts into a result that would then leave the window.
+
+45. **The fa22 regeneration's six families, and six places the compiler comes to the rulings (user,
+    2026-11-16).** Four decisions each get one point in the compiler: (A) does a match consume or lend, (B) is a
+    variable a guarded root, (C) do two operands of a statement reach one unique value, (D) what standing and
+    capability a new binding takes from the value moved into it.
+    1. In a lending `match` the matched variable is guarded only in an arm that binds a payload, whatever the
+       payloads; an arm that binds nothing may reassign, swap, pass by reference, move or copy it (amends ruling
+       29's root guard; model round fa23).
+    2. Ruling 40 covers every un-opened `isolated` subject holding a union, named or not: a variable, an isolated
+       call result, a `swap`/`pop`/`remove` result, an `as isolated` expression, a `cond` of such values (which
+       moves every isolated variable it names); the temporary takes the oldest standing of what moved into it.
+       `match job.state` and a fresh plain temporary still lend (fa23).
+    3. Such a bare match moves its subject at the head whether or not an arm binds; a read in any arm or after is
+       E3102 (the compiler comes to ruling 40).
+    4. A lending match never consumes its subject at any layer: only a linear or Reply-holding union or an
+       un-opened isolated subject is consumed; a plain union and an isolated variable inside its own `modify`
+       stay readable. Where the match is the last use the bind still moves (no emitted-code change).
+    5. A message or factory parameter with no capability word goes on to an `isolated` position only when its
+       type is closed (fa23 switch). A failed send's hand-back is an `isolated` binding whatever its closure
+       (maintainer, 2026-11-16), on condition that no plain part read out of it outlives the statement and it is
+       not handed on afterwards; ruling 41 part 1 loses the hand-back door.
+    6. Ruling 42 item 2's exclusion applies when an arm binding's name occurs anywhere in the statement: a bare
+       name, a field or element path root, a receiver, a nested call's argument, a captured name (ruling 18).
+    7. The compiler comes to the rulings, none relaxed: the root consumed inside its own `modify` (rulings 10,
+       29), `modify` on a temporary (E3199), a container reassigned inside a `for` that lends from it (rulings 20,
+       26, 43), a unique slot path beside its root in one call (ruling 18), outer linear data consumed inside a
+       window (rulings 10, 42), standing laundered through a union or record literal (ruling 41 part 2).
+    Four compiler defects are confirmed, each bounded by what fa22 accepts: a loop refill of a consumed isolated
+    union variable when every path to the back edge refills it (W2); I4 for parameters and unique payloads; `r.fin()`
+    after `g(r)` with `r mutable Rl`; a field write counted as a fresh-local read.
     Model rule set core-m3w-fa19 (capmodel 02684ae, REPORTFA19) carries ruling 43 and LEND-CLOSED; red team
     AL (a3c85c3) found a `cond` of unique locals getting past LEND-CLOSED (the compiler refuses it), repaired
     in fa20.
