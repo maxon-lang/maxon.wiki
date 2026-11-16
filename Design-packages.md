@@ -111,7 +111,9 @@ What exists today, which the design builds on rather than replaces:
     the interface's package and nowhere else; the error names both places. An extension never replaces a
     member its type already has. A member the compiler supplies to a type (a payload-free enum's `hash` and
     `equals`, a struct's or union's `clone`) is a member the type already has. Only the type's own package
-    may declare one in its place; an extension in any other package that declares it is refused (E3006).
+    may declare one in its place; an extension in any other package that declares it is refused (E3006). An interface
+    extension's member is a default: it is not published onto a conformer that declares the member or to
+    which the compiler supplies it, in any package, and that is not an error.
 
 14. **The link selects and places; it changes no package's code.** One serial step joins the packages'
     images: symbols across packages, instance deduplication, dead-function elimination, data layout,
