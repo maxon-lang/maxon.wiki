@@ -258,7 +258,9 @@ where it is answered.
       reported once, as E3215. A type-parameter argument, or an argument that mentions one, meets a bound only when
       the enclosing type's own bounds prove it; neither bound proves the other; E3215 in the declaration (#30, ruling of
       2026-11-17). An instance a `spawn` infers over the enclosing type's parameters is refused earlier, as
-      E2015, until #242, which owes the E3215 at that site.
+      E2015, until #242, which owes the E3215 at that site. An alias over an associated type in an
+      interface extension is each conformer's alias, judged from that conformer's binding; an interface with no
+      conformer declares none.
 24. **Rules settled by the reggio2 fix round:**
     - A `mutable isolated T` (or `mutable` unique-type) parameter may be opened, swapped or replaced in the
       callee, but never moved out or aliased (otherwise the caller's variable names a region another thread owns).
