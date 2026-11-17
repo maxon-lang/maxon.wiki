@@ -851,7 +851,7 @@ where it is answered.
     held" fact; withdrawing 49.2 inside every arm; library methods as primitives. Not decided: ending the run-time
     hold at the entry of an arm that binds nothing. Amends 45.1; extends rulings 21, 44 point 1, 48 and 49.1. Model
     switches HELD-TAKEN-OUT and HELD-CALLEE in core-m3w-fa25. The compiler: #235.
-    H1 readings (#30, H-1 to H-7): a value that existed before the expression being resolved began is a root, except along the holder chain: a value read out of a field is part of its holder whenever it was read, for the root walk and for a store into a holder alike (H-10) (`match x`
+    H1 readings (#30, H-1 to H-7): a value that existed before the expression being resolved began is a root, except along the holder chain: a value read out of a field is part of its holder whenever it was read, for the root walk and for a store into a holder alike (H-10). Every isolated position asks the hold through one check: an isolated declaration, parameter and return, a swap replacement, a store into an isolated slot, an assignment to an isolated variable, and merge; freeze is exempt (H-11). A name that outlives its statement and may be part of another binding's graph either leaves that binding unable to cross, is refused at its binding (E3214), or lives inside a window that nothing held enters (`match x`
     on a cell-resident `x` roots the cell; `match self.f` roots `self`); a value's hold is decided when it is minted;
     "a result declared fresh takes none" means the callee declares `returns isolated`, and only for the root walk:
     forward, every non-value result takes the hold of a held argument that can reach it; a closure takes the hold of
