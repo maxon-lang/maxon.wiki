@@ -1,6 +1,6 @@
 # land.yml is the one landing door: merge at main's tip, prove the seed, mint the scale row, consume the branch
 
-STATUS: AWAITING APPROVAL
+STATUS: APPROVED 2026-11-17 (rev 1, open choices 1-4, 6, 7 accepted; 5 left to a follow-up)
 REV:    1
 BASE:   4bc653cd853f, tree clean, 2026-11-17
 
@@ -123,4 +123,5 @@ ONE `/land`.
 
 ## 9. Amendments
 
-(none)
+- 2026-11-17: on the runner (git 2.56.1) `git merge-tree --write-tree` honours `merge=union` only from the worktree's attributes or an attribute source: with neither (a bare clone, or the file removed) the two appended rows conflict; `git --attr-source=<tip>` merges them, the first-named side's row first. `merge_onto` pins the attribute source to the tip and names the tip first, so the landed row is last.
+- 2026-11-17: rulings on section 8: 1 yes; 2 yes (the table reader moves to `scripts/lib/`); 3 yes; 4 yes; 5 not in this change; 6 yes; 7 yes.
