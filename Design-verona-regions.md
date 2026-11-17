@@ -251,8 +251,9 @@ where it is answered.
     - Runtime obligation: a promise cell is resolved atomically when a sendable promise crosses threads. A
       `sendable` bound takes a value, a service handle, or an `immutable` type that is not `unique` and whose
       graph the share walk accepts; a function type, an interface type and a promise never meet it (ruling of
-      2026-11-16 on #30). A value here is a scalar, String, Character, a payload-free union or a record packed in
-      a word; any other plain aggregate is written immutable. An interface-typed slot in the argument's graph is
+      2026-11-16 on #30). A value here is a scalar, String, Character, cstring, or an aggregate that is not
+      unique and owes no drop (a payload-free or word-sized union, a record, instance or tuple packed in a word);
+      any aggregate that owns a counted box is written immutable until #104. An interface-typed slot in the argument's graph is
       judged where the value is shared (E3171, ruling 46), not at the bound. At a spawn, a bounded position is
       reported once, as E3215.
 24. **Rules settled by the reggio2 fix round:**
