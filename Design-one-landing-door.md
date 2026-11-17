@@ -1,6 +1,6 @@
 # land.yml is the one landing door: merge at main's tip, prove the seed, mint the scale row, consume the branch
 
-STATUS: APPROVED 2026-11-17 (rev 1, open choices 1-4, 6, 7 accepted; 5 left to a follow-up)
+STATUS: LANDED 3168004b7a37 (2026-11-17)
 REV:    1
 BASE:   4bc653cd853f, tree clean, 2026-11-17
 
