@@ -1,6 +1,6 @@
 # A bootstrap chain land holds no other push: merge the chain at the tip, cross-build re-prove, retract by pinned tag
 
-STATUS: AWAITING APPROVAL
+STATUS: APPROVED 2026-11-17
 REV:    1
 BASE:   3168004b7a37, tree clean, 2026-11-17
 
@@ -117,4 +117,4 @@ ONE `/land`.
 
 ## 9. Amendments
 
-(none)
+- 2026-11-17: approved as written, one `/land`; open choices 1–9 accepted as recommended (choice 6 adds `.claude/agents/orchestrator.md` to the area).
