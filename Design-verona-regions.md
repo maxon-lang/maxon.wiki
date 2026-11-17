@@ -393,7 +393,7 @@ where it is answered.
       function value it stays writable whatever the value's capability. An unmarked result adapts (ruling 4).
     - A `unique` type is never `sendable`: whether a unique value can be sent depends on the value, not its type.
       A generic bound `where T is sendable` takes `isolated Tok`, never a plain unique `Tok`.
-    - Every `match` subject is held at run time for the whole match, temporaries included (a `cond`, a call or an
+    - Every `match` subject is held at run time for the whole match (the hold follows the value, ruling 50), temporaries included (a `cond`, a call or an
       `invoke` result; ruling 21's holds). The locals a `cond` subject reads are guarded inside the arms like the
       variable rooting a matched union.
     - The roots of a cond match subject, or of a path over one (`cond(c, h, g).u`), are holders in every arm,
@@ -732,7 +732,7 @@ where it is answered.
     capability a new binding takes from the value moved into it.
     1. In a lending `match` the matched variable is guarded only in an arm that binds a payload, whatever the
        payloads; an arm that binds nothing may reassign, swap, pass by reference, move or copy it (amends ruling
-       29's root guard; model round fa23) (ruling 49: no arm lets the root cross a thread). A cond subject's locals stay put in every arm (fa23 refuses what fa22's
+       29's root guard; model round fa23) (ruling 49: no arm lets the root cross a thread; under ruling 50's call rule). A cond subject's locals stay put in every arm (fa23 refuses what fa22's
        ARM-BINDS-HOLDER had relaxed) (ruling 48: every arm; the whole root read-only when the union has a unique or isolated payload).
     2. Ruling 40 covers every un-opened `isolated` subject holding a union, named or not: a variable, an isolated
        call result, a `swap`/`pop`/`remove` result, an `as isolated` expression, a `cond` of such values (which
@@ -778,7 +778,8 @@ where it is answered.
 48. **A cond subject's roots, found by one structural walk, are holders in every arm (user, 2026-11-16).**
     1. A subject's roots come from one structural walk: a field or element path takes its base's roots; a cond takes
        every arm's roots, at any depth (`cond(a, cond(b, h, g), k).u.v`, an element path over a cond); a match
-       expression and a `try … otherwise <value>` merge count as a cond (ruling 47).
+       expression and a `try … otherwise <value>` merge count as a cond (ruling 47); a call takes the roots of every
+       argument that can reach its result, the receiver included, and a result declared fresh takes none (ruling 50).
     2. In a match or lending `for` whose subject is a cond or a path over one, every root is a holder in every arm,
        binding or not, when the matched union has a unique or isolated payload: read-only, and not reassigned,
        swapped, moved, passed by reference or passed to a callee that writes it (ruling 44 point 3 without its
@@ -792,8 +793,8 @@ where it is answered.
 
 49. **A held match subject does not cross; an owned local of a closed type is the whole of its region; the arms
     of a value merge are alternatives (user, 2026-11-17).**
-    1. Inside any arm of a lending `match`, binding or not and whatever the payloads, every root of the subject
-       (ruling 48's walk) is not the whole of its region: not a send argument, a `spawn` factory argument, a reply
+    1. Inside any arm of a lending `match`, binding or not and whatever the payloads, every held value (ruling 50)
+       is not the whole of its region: not a send argument, a `spawn` factory argument, a reply
        or any other `isolated` position, and not a clean input of a call (ruling 44 point 1). A binding the root is
        moved into inside the arm takes the hold with it until the match ends, at the point that gives a binding
        its standing (ruling 41 part 2). In a non-binding arm `try s.take(u)` and `spawn Sk.create(u)` are E3214,
@@ -815,6 +816,29 @@ where it is answered.
        owner after a by-reference pass.
     Amends ruling 41 part 1; extends rulings 21, 42 item 6, 44 point 1, 45.1 and 47. fa25 is the final rule set
     once clean.
+
+50. **The hold of a lending match follows the value, in the frame and through a call (user, 2026-11-17).**
+    1. Inside any arm, a value is held when it may be, or may contain, what the match read at its head: a root of the
+       subject (ruling 48's walk, where a call takes the roots of every argument that can reach its result, the
+       receiver included, and a result declared fresh takes none: `match a.get(0)` roots `a`); a binding or holder a
+       held value is moved or stored into (49.1); anything taken out of, or reachable from, a held value (`swap` on a
+       slot under it, `pop`, `remove`, `removeFirst`, `take`, and any call a held argument can reach). One predicate.
+    2. A held value is not the whole of its region: 49.1's refusals apply to every held value, and 49.2's "not held"
+       reads this predicate. In a non-binding arm, `swap h.u with v` and `a.pop()` stay legal (45.1) and yield held
+       values; handing one to a send, a `spawn`, a reply or an `isolated` position is refused.
+    3. A call takes a held value only when nothing of it can leave the call except through its result: a per-parameter
+       fact of the callee, point 1's predicate run over its body with that parameter held. The value leaves when the
+       callee hands it, or anything taken out of it, to a crossing door or `isolated` position; stores it outside the
+       parameter's own graph; throws it; lends it to a coroutine; or passes it to a parameter that lets it leave.
+       Returning it is not leaving. A callee with no summary (a function value, an interface method, an opaque body)
+       lets it leave unless the parameter is `immutable`. The same for a `mutable` by-reference parameter, a receiver
+       and a plain parameter.
+    4. Binding arms and `cond` subjects are unchanged (rulings 29, 43, 48); they apply to the roots point 1 adds.
+    Why: a callee is checked alone and cannot see its caller's match. Fix: take the value out, or call the function,
+    before or after the `match`. Ruled out: refusing every by-reference pass of a root; a per-local "touched while
+    held" fact; withdrawing 49.2 inside every arm; library methods as primitives. Not decided: ending the run-time
+    hold at the entry of an arm that binds nothing. Amends 45.1; extends rulings 21, 44 point 1, 48 and 49.1. Model
+    switches HELD-TAKEN-OUT and HELD-CALLEE in core-m3w-fa25. The compiler: #235.
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
