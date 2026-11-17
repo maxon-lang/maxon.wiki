@@ -817,6 +817,11 @@ where it is answered.
     3. The arms of a ternary, a `match` expression and a `try … otherwise <value>` are alternatives: a linear or
        unique variable named in several arms is moved once, and the merge moves every such variable any arm names
        (rulings 23, 45.2). `(u if c else u)` moves `u`. Model switch MERGE-ARMS-ALT in core-m3w-fa25.
+       A linear variable moves in its arm under the `if` rule: every path through the merge moves the same linear
+       variables, whatever the arm's form, so `(r.me() if c else r)` is accepted and `try make() otherwise a` is E3223
+       on `a`. The join's roster and the transparent lend (R-c) are for unique values that are not linear; a lent
+       linear merge is a temporary that owns the value. The model's R-LIN-COND lift is widened under #257 (#30,
+       readings R-e to R-g).
     4. Confirmed: ruling 29's stay-put guard binds the root in every arm that binds a payload, plain union included;
        standing through a union or record literal is 45.7 as written; ruling 42 item 5 covers every consume by the
        owner after a by-reference pass.
