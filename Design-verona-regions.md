@@ -851,6 +851,12 @@ where it is answered.
     held" fact; withdrawing 49.2 inside every arm; library methods as primitives. Not decided: ending the run-time
     hold at the entry of an arm that binds nothing. Amends 45.1; extends rulings 21, 44 point 1, 48 and 49.1. Model
     switches HELD-TAKEN-OUT and HELD-CALLEE in core-m3w-fa25. The compiler: #235.
+    H1 readings (#30, H-1 to H-7): a value that existed before the expression being resolved began is a root (`match x`
+    on a cell-resident `x` roots the cell; `match self.f` roots `self`); a value's hold is decided when it is minted;
+    "a result declared fresh takes none" means the callee declares `returns isolated`, and only for the root walk:
+    forward, every non-value result takes the hold of a held argument that can reach it; a closure takes the hold of
+    what it captures; an `isolated` parameter or return is judged at the isolated-position door, the spawn and reply
+    doors only an unmarked one.
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
