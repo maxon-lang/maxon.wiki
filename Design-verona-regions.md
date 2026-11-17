@@ -2,7 +2,7 @@
 
 Design issue: [#30](https://github.com/maxon-lang/maxon/issues/30) — the ruling that binds.
 
-STATUS: STAGES S0–G LANDED (G 989d7182a1); the model review loop is CLOSED (red team AM clean on core-m3w-fa20; final rule set core-m3w-fa25); in progress: the compiler change for rulings 41-44 and #119, #138, compiler agreement with the model corpus (specs/model-*.md regenerated against fa21); remaining: closing items, then Release
+STATUS: STAGES S0–G LANDED (G 989d7182a1); the model loop is CLOSED at core-m3w-fa25 (red team AR clean); specs/model-*.md follow fa25 (c7e1f48a38); compiler agreement is open, tracked on #235, #243, #244, #245, #246, #232, #233 and the issues filed from N5; remaining: closing items, then Release
 
 ## Context
 
