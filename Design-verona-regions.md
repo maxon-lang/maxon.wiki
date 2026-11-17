@@ -240,7 +240,8 @@ where it is answered.
     - In `modify jobs.get(i)`, the index is a literal or a `let` and is evaluated once; inside, the opened
       element is reached only by that path.
     - `isolated` values cannot be tuple elements. A type with a `unique` field cannot be frozen; every
-      alias-making read of a unique value (field read, `cond`, tuple read, a method returning `self`) consumes it.
+      alias-making read of a unique value (field read, `cond`, tuple read, a method returning `self`) consumes it. A match expression and a `try … otherwise <value>` merge
+      are conds here; an arm that is a slot read or a lent unique is refused at the merge (E3214; ruling 47).
     - A `mutable isolated T` (or `mutable` unique-type) parameter is by reference: its argument must be an
       `isolated` (or unique) local, re-isolated after the call.
     - `cond` over two `isolated` locals consumes both; `cond` over two promises takes the stronger origin (may-wait
