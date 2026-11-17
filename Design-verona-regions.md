@@ -266,7 +266,8 @@ where it is answered.
 25. **Rules settled by red teams 7 and 8:**
     - `where T is isolated` admits both `isolated` and `unique` type arguments (both are owned, move-only values):
       a stored `T` read is a lend, taken out only by `swap`/`pop`/`remove`. A generic without the bound cannot be
-      instantiated with a `unique` type. stdlib `Array`, `List` and `Map` declare it, so arrays of promises work.
+      instantiated with a `unique` type. stdlib `Array`, `List` and `Map` declare it, so arrays of promises work. A function type and a
+      plain aggregate with no unique part never meet it; the values it takes are the sendable bound's value list.
     - A module `let` of a `unique` type is refused (module `let`s are frozen, so it would be aliased).
     - An acquired service's state, or anything reached from it, cannot be an `async` argument.
     - A `unique` type whose method keeps its receiver cannot satisfy a `mutable self` interface requirement.
