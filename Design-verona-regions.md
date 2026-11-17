@@ -2,7 +2,7 @@
 
 Design issue: [#30](https://github.com/maxon-lang/maxon/issues/30) — the ruling that binds.
 
-STATUS: STAGES S0–G LANDED (G 989d7182a1); the model review loop is CLOSED (red team AM clean on core-m3w-fa20; final rule set core-m3w-fa23); in progress: the compiler change for rulings 41-44 and #119, #138, compiler agreement with the model corpus (specs/model-*.md regenerated against fa21); remaining: closing items, then Release
+STATUS: STAGES S0–G LANDED (G 989d7182a1); the model review loop is CLOSED (red team AM clean on core-m3w-fa20; final rule set core-m3w-fa23, red team AN pending); in progress: the compiler change for rulings 41-44 and #119, #138, compiler agreement with the model corpus (specs/model-*.md regenerated against fa21); remaining: closing items, then Release
 
 ## Context
 
@@ -722,7 +722,8 @@ where it is answered.
     capability a new binding takes from the value moved into it.
     1. In a lending `match` the matched variable is guarded only in an arm that binds a payload, whatever the
        payloads; an arm that binds nothing may reassign, swap, pass by reference, move or copy it (amends ruling
-       29's root guard; model round fa23).
+       29's root guard; model round fa23). A cond subject's locals stay put in every arm (fa23 refuses what fa22's
+       ARM-BINDS-HOLDER had relaxed).
     2. Ruling 40 covers every un-opened `isolated` subject holding a union, named or not: a variable, an isolated
        call result, a `swap`/`pop`/`remove` result, an `as isolated` expression, a `cond` of such values (which
        moves every isolated variable it names); the temporary takes the oldest standing of what moved into it.
@@ -735,7 +736,8 @@ where it is answered.
     5. A message or factory parameter with no capability word goes on to an `isolated` position only when its
        type is closed (fa23 switch). A failed send's hand-back is an `isolated` binding whatever its closure
        (maintainer, 2026-11-16), on condition that no plain part read out of it outlives the statement and it is
-       not handed on afterwards; ruling 41 part 1 loses the hand-back door.
+       not handed on afterwards; ruling 41 part 1 loses the hand-back door. A bare match on a message parameter with
+       no capability word consumes it, closed or not (ruling 40).
     6. Ruling 42 item 2's exclusion applies when an arm binding's name occurs anywhere in the statement: a bare
        name, a field or element path root, a receiver, a nested call's argument, a captured name (ruling 18).
     7. The compiler comes to the rulings, none relaxed: the root consumed inside its own `modify` (rulings 10,
@@ -747,7 +749,7 @@ where it is answered.
     after `g(r)` with `r mutable Rl`; a field write counted as a fresh-local read.
     Model rule set core-m3w-fa23 (capmodel fbcbf1b, REPORTFA23; switches ARM-NOBIND, ISO-TEMP-CONSUME, MSG-CLOSED,
     HANDBACK-ISO with its condition): 0 holes under both oracles on its hand corpus (169) and three 2,000-program
-    gadgets; each acceptance's guard switched off is caught by the oracle. An oracle defect (a handler's binding was
+    gadgets; each acceptance's guard switched off is caught by the oracle. Red team AN pending. An oracle defect (a handler's binding was
     never ended in the last-use flow) was repaired as O-HANDLERBINDS.
     Model rule set core-m3w-fa19 (capmodel 02684ae, REPORTFA19) carries ruling 43 and LEND-CLOSED; red team
     AL (a3c85c3) found a `cond` of unique locals getting past LEND-CLOSED (the compiler refuses it), repaired
