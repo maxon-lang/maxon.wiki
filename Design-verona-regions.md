@@ -2,7 +2,7 @@
 
 Design issue: [#30](https://github.com/maxon-lang/maxon/issues/30) — the ruling that binds.
 
-STATUS: STAGES S0–G LANDED (G 989d7182a1); the model review loop is CLOSED (red team AM clean on core-m3w-fa20; final rule set core-m3w-fa24, fa25 owed by ruling 49); in progress: the compiler change for rulings 41-44 and #119, #138, compiler agreement with the model corpus (specs/model-*.md regenerated against fa21); remaining: closing items, then Release
+STATUS: STAGES S0–G LANDED (G 989d7182a1); the model review loop is CLOSED (red team AM clean on core-m3w-fa20; final rule set core-m3w-fa25); in progress: the compiler change for rulings 41-44 and #119, #138, compiler agreement with the model corpus (specs/model-*.md regenerated against fa21); remaining: closing items, then Release
 
 ## Context
 
@@ -764,7 +764,7 @@ where it is answered.
     HANDBACK-ISO with its condition): 0 holes under both oracles on its hand corpus (169) and three 2,000-program
     gadgets; each acceptance's guard switched off is caught by the oracle. Red team AN (capmodel 8fcc2b6) found
     H-AN1 and B-AN1 (a cond inside a field path had no roots); core-m3w-fa24 (capmodel a47457d; COND-PATH-ROOTS and
-    the every-arm guard) closes both with 0 holes; red team AO (capmodel 3d1ac7d) found no hole: core-m3w-fa24 is the final rule set. An oracle defect (a handler's binding was
+    the every-arm guard) closes both with 0 holes; red team AO (capmodel 3d1ac7d) found no hole: core-m3w-fa24 was then the final rule set. An oracle defect (a handler's binding was
     never ended in the last-use flow) was repaired as O-HANDLERBINDS.
     Model rule set core-m3w-fa19 (capmodel 02684ae, REPORTFA19) carries ruling 43 and LEND-CLOSED; red team
     AL (a3c85c3) found a `cond` of unique locals getting past LEND-CLOSED (the compiler refuses it), repaired
@@ -817,8 +817,9 @@ where it is answered.
     4. Confirmed: ruling 29's stay-put guard binds the root in every arm that binds a payload, plain union included;
        standing through a union or record literal is 45.7 as written; ruling 42 item 5 covers every consume by the
        owner after a by-reference pass.
-    Amends ruling 41 part 1; extends rulings 21, 42 item 6, 44 point 1, 45.1 and 47. fa25 is the final rule set
-    once clean.
+    Amends ruling 41 part 1; extends rulings 21, 42 item 6, 44 point 1, 45.1 and 47. core-m3w-fa25 (capmodel b97f552) is the final rule set: OWNED-LOCAL,
+    MERGE-ARMS-ALT, HELD-TAKEN-OUT and HELD-CALLEE at 0 holes; red team AP found H-AP1 (ruling 50), AQ a checker
+    bug in the window-shadow identity (fixed, 6b8b5fe), and AR found no hole.
 
 50. **The hold of a lending match follows the value, in the frame and through a call (user, 2026-11-17).**
     1. Inside any arm, a value is held when it may be, or may contain, what the match read at its head: a root of the
