@@ -2,7 +2,7 @@
 
 Design issue: [#30](https://github.com/maxon-lang/maxon/issues/30) — the ruling that binds.
 
-STATUS: STAGES S0–G LANDED (G 989d7182a1); the model review loop is CLOSED (red team AM clean on core-m3w-fa20; final rule set core-m3w-fa23, red team AN pending); in progress: the compiler change for rulings 41-44 and #119, #138, compiler agreement with the model corpus (specs/model-*.md regenerated against fa21); remaining: closing items, then Release
+STATUS: STAGES S0–G LANDED (G 989d7182a1); the model review loop is CLOSED (red team AM clean on core-m3w-fa20; final rule set core-m3w-fa24); in progress: the compiler change for rulings 41-44 and #119, #138, compiler agreement with the model corpus (specs/model-*.md regenerated against fa21); remaining: closing items, then Release
 
 ## Context
 
@@ -251,7 +251,10 @@ where it is answered.
     - Runtime obligation: a promise cell is resolved atomically when a sendable promise crosses threads. A
       `sendable` bound takes a value, a service handle, or an `immutable` type that is not `unique` and whose
       graph the share walk accepts; a function type, an interface type and a promise never meet it (ruling of
-      2026-11-16 on #30).
+      2026-11-16 on #30). A value here is a scalar, String, Character, a payload-free union or a record packed in
+      a word; any other plain aggregate is written immutable. An interface-typed slot in the argument's graph is
+      judged where the value is shared (E3171, ruling 46), not at the bound. At a spawn, a bounded position is
+      reported once, as E3215.
 24. **Rules settled by the reggio2 fix round:**
     - A `mutable isolated T` (or `mutable` unique-type) parameter may be opened, swapped or replaced in the
       callee, but never moved out or aliased (otherwise the caller's variable names a region another thread owns).
@@ -392,8 +395,10 @@ where it is answered.
       `invoke` result; ruling 21's holds). The locals a `cond` subject reads are guarded inside the arms like the
       variable rooting a matched union.
     - The roots of a cond match subject, or of a path over one (`cond(c, h, g).u`), are holders in every arm,
-      binding or not: read-only, and not reassigned, swapped, moved, passed by reference or passed to a callee
-      that writes them. Bind the subject to a local, or match under each branch of the condition (ruling 48).
+      binding or not, when the matched union has a unique or isolated payload: read-only, and not reassigned,
+      swapped, moved, passed by reference or passed to a callee that writes them; over a plain-payload union the
+      roots only stay put (not reassigned, swapped, moved or passed by reference) and their fields stay writable.
+      Bind the subject to a local, or match under each branch of the condition (ruling 48).
     - Inside `acquire`, `modify t.i` on an `isolated` field of a state `t` not yet open opens `t` for the block as
       the one open state; only `t.i`'s region is writable. The one-statement and one-call opens (`t.i.n = 4`,
       `t.i.bump()`) do the same, as one-statement `modify` blocks (ruling 10).
@@ -726,7 +731,7 @@ where it is answered.
     1. In a lending `match` the matched variable is guarded only in an arm that binds a payload, whatever the
        payloads; an arm that binds nothing may reassign, swap, pass by reference, move or copy it (amends ruling
        29's root guard; model round fa23). A cond subject's locals stay put in every arm (fa23 refuses what fa22's
-       ARM-BINDS-HOLDER had relaxed) (ruling 48: every arm, the whole root read-only).
+       ARM-BINDS-HOLDER had relaxed) (ruling 48: every arm; the whole root read-only when the union has a unique or isolated payload).
     2. Ruling 40 covers every un-opened `isolated` subject holding a union, named or not: a variable, an isolated
        call result, a `swap`/`pop`/`remove` result, an `as isolated` expression, a `cond` of such values (which
        moves every isolated variable it names); the temporary takes the oldest standing of what moved into it.
@@ -754,7 +759,7 @@ where it is answered.
     HANDBACK-ISO with its condition): 0 holes under both oracles on its hand corpus (169) and three 2,000-program
     gadgets; each acceptance's guard switched off is caught by the oracle. Red team AN (capmodel 8fcc2b6) found
     H-AN1 and B-AN1 (a cond inside a field path had no roots); core-m3w-fa24 (capmodel a47457d; COND-PATH-ROOTS and
-    the every-arm guard) closes both with 0 holes; red team AO pending. An oracle defect (a handler's binding was
+    the every-arm guard) closes both with 0 holes; red team AO (capmodel 3d1ac7d) found no hole: core-m3w-fa24 is the final rule set. An oracle defect (a handler's binding was
     never ended in the last-use flow) was repaired as O-HANDLERBINDS.
     Model rule set core-m3w-fa19 (capmodel 02684ae, REPORTFA19) carries ruling 43 and LEND-CLOSED; red team
     AL (a3c85c3) found a `cond` of unique locals getting past LEND-CLOSED (the compiler refuses it), repaired
@@ -773,11 +778,14 @@ where it is answered.
        every arm's roots, at any depth (`cond(a, cond(b, h, g), k).u.v`, an element path over a cond); a match
        expression and a `try … otherwise <value>` merge count as a cond (ruling 47).
     2. In a match or lending `for` whose subject is a cond or a path over one, every root is a holder in every arm,
-       binding or not: read-only, and not reassigned, swapped, moved, passed by reference or passed to a callee that
-       writes it (ruling 44 point 3 without its addendum). `h.n = 5` in a non-binding arm of `match cond(c, h, g).u`
+       binding or not, when the matched union has a unique or isolated payload: read-only, and not reassigned,
+       swapped, moved, passed by reference or passed to a callee that writes it (ruling 44 point 3 without its
+       addendum); over a plain-payload union the roots only stay put and their fields stay writable. Every arm is
+       judged as a binding arm of the bare form. `h.n = 5` in a non-binding arm of `match cond(c, h, g).u`
        is refused, and accepted under `match h.u`, by design.
     3. This is the root guard only: an arm is a window only when it binds an isolated payload (ruling 27).
-    4. No narrowing to a guard of rebinding only: a root is either a read-only holder or unguarded, and callee
+    4. No narrowing to a guard of rebinding only: where a unique or isolated payload can be lent, a root is either a
+       read-only holder or unguarded, and callee
        writes are per parameter. Model rule set core-m3w-fa24 (capmodel a47457d).
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
