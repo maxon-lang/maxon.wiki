@@ -2,7 +2,7 @@
 
 Design issue: [#30](https://github.com/maxon-lang/maxon/issues/30) — the ruling that binds.
 
-STATUS: STAGES S0–G LANDED (G 989d7182a1); the model review loop is CLOSED (red team AM clean on core-m3w-fa20; final rule set core-m3w-fa21); in progress: the compiler change for rulings 41-44 and #119, #138, compiler agreement with the model corpus (specs/model-*.md regenerated against fa21); remaining: closing items, then Release
+STATUS: STAGES S0–G LANDED (G 989d7182a1); the model review loop is CLOSED (red team AM clean on core-m3w-fa20; final rule set core-m3w-fa23); in progress: the compiler change for rulings 41-44 and #119, #138, compiler agreement with the model corpus (specs/model-*.md regenerated against fa21); remaining: closing items, then Release
 
 ## Context
 
@@ -745,6 +745,10 @@ where it is answered.
     Four compiler defects are confirmed, each bounded by what fa22 accepts: a loop refill of a consumed isolated
     union variable when every path to the back edge refills it (W2); I4 for parameters and unique payloads; `r.fin()`
     after `g(r)` with `r mutable Rl`; a field write counted as a fresh-local read.
+    Model rule set core-m3w-fa23 (capmodel fbcbf1b, REPORTFA23; switches ARM-NOBIND, ISO-TEMP-CONSUME, MSG-CLOSED,
+    HANDBACK-ISO with its condition): 0 holes under both oracles on its hand corpus (169) and three 2,000-program
+    gadgets; each acceptance's guard switched off is caught by the oracle. An oracle defect (a handler's binding was
+    never ended in the last-use flow) was repaired as O-HANDLERBINDS.
     Model rule set core-m3w-fa19 (capmodel 02684ae, REPORTFA19) carries ruling 43 and LEND-CLOSED; red team
     AL (a3c85c3) found a `cond` of unique locals getting past LEND-CLOSED (the compiler refuses it), repaired
     in fa20.
