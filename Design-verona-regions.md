@@ -2,7 +2,7 @@
 
 Design issue: [#30](https://github.com/maxon-lang/maxon/issues/30) — the ruling that binds.
 
-STATUS: STAGES S0–G LANDED (G 989d7182a1); the model review loop is CLOSED (red team AM clean on core-m3w-fa20; final rule set core-m3w-fa24); in progress: the compiler change for rulings 41-44 and #119, #138, compiler agreement with the model corpus (specs/model-*.md regenerated against fa21); remaining: closing items, then Release
+STATUS: STAGES S0–G LANDED (G 989d7182a1); the model review loop is CLOSED (red team AM clean on core-m3w-fa20; final rule set core-m3w-fa24, fa25 owed by ruling 49); in progress: the compiler change for rulings 41-44 and #119, #138, compiler agreement with the model corpus (specs/model-*.md regenerated against fa21); remaining: closing items, then Release
 
 ## Context
 
@@ -615,7 +615,7 @@ where it is answered.
       not the region closed; a builder may go on naming a plain part (`let b = Bx(1); let m = Mp.m1(b);
       relay(m); b.n = 5`). Ruled out: a fresh or isolated payload required at construction; refusing such a
       type's declaration; windows on every access. A message parameter stays owned because every send checks
-      its argument as a closed region. Not decided: the owned path for a linear local of a closed type.
+      its argument as a closed region. An owned local of a closed type is the same (ruling 49).
     - **Part 2 (H3).** The payload a consuming match (rulings 32, 40) binds from an `isolated` slot is owned and
       keeps the standing of the variable it was matched out of. Declared outside the innermost open window,
       it is an outer isolated value there and is not opened (no `modify`, one-call or one-statement open;
@@ -732,7 +732,7 @@ where it is answered.
     capability a new binding takes from the value moved into it.
     1. In a lending `match` the matched variable is guarded only in an arm that binds a payload, whatever the
        payloads; an arm that binds nothing may reassign, swap, pass by reference, move or copy it (amends ruling
-       29's root guard; model round fa23). A cond subject's locals stay put in every arm (fa23 refuses what fa22's
+       29's root guard; model round fa23) (ruling 49: no arm lets the root cross a thread). A cond subject's locals stay put in every arm (fa23 refuses what fa22's
        ARM-BINDS-HOLDER had relaxed) (ruling 48: every arm; the whole root read-only when the union has a unique or isolated payload).
     2. Ruling 40 covers every un-opened `isolated` subject holding a union, named or not: a variable, an isolated
        call result, a `swap`/`pop`/`remove` result, an `as isolated` expression, a `cond` of such values (which
@@ -789,6 +789,32 @@ where it is answered.
     4. No narrowing to a guard of rebinding only: where a unique or isolated payload can be lent, a root is either a
        read-only holder or unguarded, and callee
        writes are per parameter. Model rule set core-m3w-fa24 (capmodel a47457d).
+
+49. **A held match subject does not cross; an owned local of a closed type is the whole of its region; the arms
+    of a value merge are alternatives (user, 2026-11-17).**
+    1. Inside any arm of a lending `match`, binding or not and whatever the payloads, every root of the subject
+       (ruling 48's walk) is not the whole of its region: not a send argument, a `spawn` factory argument, a reply
+       or any other `isolated` position, and not a clean input of a call (ruling 44 point 1). A binding the root is
+       moved into inside the arm takes the hold with it until the match ends, at the point that gives a binding
+       its standing (ruling 41 part 2). In a non-binding arm `try s.take(u)` and `spawn Sk.create(u)` are E3214,
+       and `s.take(idUT(u))` is E3200 at the crossing. 45.1's in-thread uses are unchanged. Why: ruling 21 holds
+       the subject across its arms at run time, so a value the sender's match still holds would be reached from two
+       threads. Send before or after the `match`. Not decided: letting the root cross from a non-binding arm.
+    2. An owned local of a `unique` or linear type whose type is closed (ruling 41 part 1's predicate) goes where an
+       `isolated` value goes, with no freshness asked: the frame's own local (not a lent parameter, a `for` or arm
+       binding, or a slot read), not held (point 1, or a lending `for` over it), under the existing window rules
+       (45.7; ruling 44's addendum point 2). The use moves it. Why: a closed type has no plain part, so nothing
+       outside the value names any part of it. Ruled out: freshness or `as isolated` for a unique local to cross;
+       a second predicate at any one door. Model switch OWNED-LOCAL in core-m3w-fa25; no door that refuses today
+       accepts before fa25 is clean.
+    3. The arms of a ternary, a `match` expression and a `try … otherwise <value>` are alternatives: a linear or
+       unique variable named in several arms is moved once, and the merge moves every such variable any arm names
+       (rulings 23, 45.2). `(u if c else u)` moves `u`. Model switch MERGE-ARMS-ALT in core-m3w-fa25.
+    4. Confirmed: ruling 29's stay-put guard binds the root in every arm that binds a payload, plain union included;
+       standing through a union or record literal is 45.7 as written; ruling 42 item 5 covers every consume by the
+       owner after a by-reference pass.
+    Amends ruling 41 part 1; extends rulings 21, 42 item 6, 44 point 1, 45.1 and 47. fa25 is the final rule set
+    once clean.
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
