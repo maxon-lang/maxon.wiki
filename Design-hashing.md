@@ -1,6 +1,6 @@
 # Design: hashing
 
-STATUS: accepted. The seeded runtime, tiers, variables, harness seeding and SHA-256 digests are on a branch that lands under rulings 1–10. Ruling 11 as amended by ruling 11a (2026-11-16) replaces the hash surface that branch ships. Its work is planned as #108, then #112 and #109 (never at the same time), then #79, then #110, with #107 after #109. None of it is started. Ruling 11.6a (2026-11-16): `HashSeed.random()` still ignores a pinned `MAXON_HASH_SEED` until #162 lands.
+STATUS: accepted. The seeded runtime, tiers, variables, harness seeding and SHA-256 digests are on main (c8112863d) under rulings 1–10. Ruling 11 as amended by ruling 11a (2026-11-16) replaces the hash surface that commit ships. Its work is planned as #108, then #112 and #109 (never at the same time), then #79, then #110, with #107 after #109. None of it is started. Ruling 11.6a (2026-11-16): `HashSeed.random()` still ignores a pinned `MAXON_HASH_SEED` until #162 lands (in progress, ruling 11.6b).
 
 The rulings are on [the design issue](https://github.com/maxon-lang/maxon/issues/78).
 
@@ -94,7 +94,7 @@ A tuple of `Hashable` elements is a key. A type that writes `equals` and no `has
 
 ## The seed
 
-A process draws a secret from the operating system before `main`. Each table draws its own seed from it when the table is created, and a clone keeps its source's seed. No API returns a table's seed or a key's hash. One hidden generator, keyed by the startup secret, gives the n-th table seed and, under a pin, the n-th `HashSeed.random()`; its output is a fixed function of the pin and the draw's index, independent of the tier, and its draw is safe across workers. Unpinned, `HashSeed.random()` is operating-system entropy (ruling 11.6a).
+A process draws a secret from the operating system before `main`. Each table draws its own seed from it when the table is created, and a clone keeps its source's seed. No API returns a table's seed or a key's hash. One hidden generator, keyed by the startup secret, gives the n-th table seed and, under a pin, the n-th `HashSeed.random()`. It has two streams, each with its own atomic index: library seeds (`HashSeed.random()`) and table seeds. Its output is a fixed function of the pin, the stream and the index within that stream, independent of the tier, and its draw is safe across workers. Concurrent draws within one stream are ordered by scheduling, so a program that needs a draw at a stable index makes it before it fans out. Every draw goes through one runtime door, which alone knows whether the process is pinned (ruling 11.6b). Unpinned, `HashSeed.random()` is operating-system entropy (ruling 11.6a).
 
 `Hasher` folds from a `HashSeed`: a fresh `HashSeed.random()` unless the program passes its own. A program passes its own seed to reproduce or store a fold; `toBytes` and `fromBytes` let it keep the seed beside its digests. The compiler's library cache does this. `Hasher.combineValue` drives `value.hash` with a sink over the `Hasher`'s own state.
 
