@@ -1,6 +1,6 @@
 # A bootstrap chain land holds no other push: merge the chain at the tip, cross-build re-prove, retract by pinned tag
 
-STATUS: APPROVED 2026-11-17
+STATUS: LANDED 180264e4b8d5 (2026-11-17)
 REV:    1
 BASE:   3168004b7a37, tree clean, 2026-11-17
 
@@ -118,3 +118,4 @@ ONE `/land`.
 ## 9. Amendments
 
 - 2026-11-17: approved as written, one `/land`; open choices 1–9 accepted as recommended (choice 6 adds `.claude/agents/orchestrator.md` to the area).
+- 2026-11-17: rehearsed C0–C6, O1, P1 as section 6 lists (C6 added: a seeded attempt whose plan fails runs retract's fallback). Implementation choices: a chain re-merges `S` onto a moved tip (not `S'`), so the `Frozen-From:` trailer is present whenever the commit differs from `S`; `retract` also runs for a re-dispatched attempt whose plan did not succeed, binding the seed to the head by recomputing `S`; `prove` passes `--target=<its lane>` through the helper it shares with the cross-build.
