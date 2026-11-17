@@ -255,7 +255,9 @@ where it is answered.
       unique and owes no drop (a payload-free or word-sized union, a record, instance or tuple packed in a word);
       any aggregate that owns a counted box is written immutable until #104. An interface-typed slot in the argument's graph is
       judged where the value is shared (E3171, ruling 46), not at the bound. At a spawn, a bounded position is
-      reported once, as E3215.
+      reported once, as E3215. A type-parameter argument, or an argument that mentions one, meets a bound only when
+      the enclosing type's own bounds prove it; neither bound proves the other; E3215 in the declaration (#30, ruling of
+      2026-11-17).
 24. **Rules settled by the reggio2 fix round:**
     - A `mutable isolated T` (or `mutable` unique-type) parameter may be opened, swapped or replaced in the
       callee, but never moved out or aliased (otherwise the caller's variable names a region another thread owns).
@@ -268,7 +270,8 @@ where it is answered.
     - `where T is isolated` admits both `isolated` and `unique` type arguments (both are owned, move-only values):
       a stored `T` read is a lend, taken out only by `swap`/`pop`/`remove`. A generic without the bound cannot be
       instantiated with a `unique` type. stdlib `Array`, `List` and `Map` declare it, so arrays of promises work. A function type and a
-      plain aggregate with no unique part never meet it; the values it takes are the sendable bound's value list.
+      plain aggregate with no unique part never meet it; the values it takes are the sendable bound's value list. In a generic declaration, an aggregate over `T` meets
+      it only when it is `unique` whatever `T` is (#30, ruling of 2026-11-17).
     - A module `let` of a `unique` type is refused (module `let`s are frozen, so it would be aliased).
     - An acquired service's state, or anything reached from it, cannot be an `async` argument.
     - A `unique` type whose method keeps its receiver cannot satisfy a `mutable self` interface requirement.
@@ -1796,6 +1799,8 @@ end 'stacks'
   current region, `FrozenJobStack` holds frozen ones that may be shared.
 - **Generic bodies are checked once** against `T` with only its bound's capabilities (an unbounded `T` is
   treated as possibly `immutable`: readable, not writable, not sendable), so errors stay at the declaration.
+  This includes a bound at a nested position: `Pool with T` meets `Pool`'s bound only when `T`'s own bounds prove
+  it.
   Storing a `T` needs the destination to hold `T` at the same capability, which `self.items` does, so `push`
   accepts whatever capability `T` is fixed to. A value of an unbounded `T` is never a clean input for ruling 17.
 
