@@ -856,7 +856,8 @@ where it is answered.
     "a result declared fresh takes none" means the callee declares `returns isolated`, and only for the root walk:
     forward, every non-value result takes the hold of a held argument that can reach it; a closure takes the hold of
     what it captures; an `isolated` parameter or return is judged at the isolated-position door, the spawn and reply
-    doors only an unmarked one.
+    doors only an unmarked one; a holder takes the hold only from a store the frame makes, and a store
+    through a call is point 3's (H-8).
 
     The interpretations and open questions of the earlier rounds' reports (I19–I90, H9–H27) no longer bind; what
     the core still needs of them is a rule above.
