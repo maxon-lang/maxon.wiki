@@ -1,8 +1,8 @@
 # `maxon lsp` returns on the rewritten compiler, with the checked-state cache it needs (#405)
 
 STATUS: APPROVED 2026-12-05
-REV:    2
-BASE:   77759e7350, tree clean, 2026-12-05
+REV:    3
+BASE:   8f5de8afdf (rebased from 77759e7350), 2026-12-05
 
 ## 1. The problem
 
@@ -86,15 +86,21 @@ The compiler has no language server: `maxon lsp` is refused as an unknown comman
 **A buffer that does not parse.** A syntax error in a body refuses that body, and the check reads nothing of it. Hover, definition and rename at a position inside a refused body or an abandoned declaration return the protocol's empty answer, never a token-level guess; everywhere else in the buffer they answer. Completion checks a speculative copy of the buffer with a placeholder identifier at the cursor, through the same overlay and store; this is rust-analyzer's marker-identifier completion. Without it, `x.` offers nothing.
 
 **The checked-state cache.** The driver keeps an in-memory store of each module's checked products and, beside them, the module's diagnostics per stage.
-- **Staleness is decided by digests,** before the compile starts. A module is fresh when its source digest is unchanged and the `shown` digest of every module it reached is unchanged. Both are functions of text alone (`ModuleDigests` and `publicDigest` in `maxon-bin/driver/cache.maxon`). The hashing is shared with `keyOf` and `addNamedSummaries`; no second key is written.
-- **What an edit re-checks:**
-  - A body edit re-checks only its own module; rust-analyzer does the same: a body edit invalidates nothing outside it.
-  - A signature edit, or an edit to a generic body, changes `shown` and re-checks the modules that reach it.
-  - A changed module set, where places move, empties the store.
+- **What another module reads of a module is defined once, in `ast`,** as the module's *exported digest*. One function makes it from the module's published products once its check has ended, in two parts:
+  - **Facts:** every body-inferred fact of every function entry, exported or not, with no position. Each table keeps its cross-module, body-inferred facts in one record or one mask, and the digest writes that record or mask whole, never field by field.
+  - **Places:** every entry of the module's function and type slots by handle, with the nodes it names: `nodeID`, `bodyRef`, `endNode`, each `defaultExpr`, each constant's value node, and the keys of `Typing.lendsPlace`.
+
+  The build cache's summary holds the facts, and its checked-state key holds the places. The disk cache and the store both call this one function; neither hashes these fields itself. The function, and the disk cache's use of it, is #453, which lands first.
+- **Freshness.** A kept module is fresh when its source digest is unchanged and the `shown`, facts and places of every module it reaches are unchanged. The store never lowers, so leaf IR is not part of the test. A changed module set empties the store.
+- **A re-check is at most two runs** through the one scheduler path (Salsa's early cutoff; Go's content IDs):
+  1. the modules whose source, or whose reached `shown`, changed;
+  2. if any of them produced a different exported digest, every module that reaches one of them, in one run.
+
+  Nothing from the first run is published when a second run is owed, and no task is conditional. A body edit re-checks its namers only when its facts or places change.
 - **Diagnostics.** A fresh module is not re-run, and its kept diagnostics are merged with the new lists. The earliest-phase filter (`keepEarliestErrors`) is project-wide, so it is applied again over the merged lists. The server's diagnostics are exactly what `maxon check` prints for the same texts with the same options. There is one check path, with no single-buffer fast check beside it.
 - **`Compile` compiles a set of modules.** Today the frozen prefix is positional: in the driver (`slotOf` is `m - first`, with about 21 direct `first` comparisons in `graph.maxon`, `cache.maxon` and `tasks.maxon`) and in `ast` (`sealProject` in `ast/state.maxon`; `baseOf` with `baseTypes(firstSlot)` in `ast/project.maxon`). That becomes one notion: `Compile` holds its compiled set, "every module from `first` on" is one case of it, and every site goes through one predicate. The server has no second scheduler path.
 - **The scheduler entry.** A re-check enters through the same entry as `check`, with `keepsRunning`, and returns a frozen snapshot. A newer `didChange` supersedes a running check, and a result for a superseded version is dropped (gopls: immutable snapshots, overlays, stale results dropped).
-- **Handle stability.** A re-checked module whose `shown` digest is unchanged gives the same `TypeID`s and `FuncID`s to the fresh modules that hold them. The disk cache already relies on this.
+- **The snapshot.** `startCompile` is the one entry. With `keepsRunning`, its `CompileEnd` carries the frozen snapshot, so the server needs no second entry and no new `Goal`.
 
 **`project.SourceFiles` is a type with two explicit modes.** "Memory is the whole project" is the mode of single-file programs, `fix` and the test runners. "Memory lies over the disk" is the server's mode, so every open buffer reads as unsaved (#48). The mode is chosen at one constructor, and `listDirectory` matches on it.
 
@@ -130,12 +136,19 @@ The implementers' partition (disjoint):
   - `maxon-bin/project/project.maxon` (the two modes);
   - the file stamp;
   - the edit-sequence re-check `.maxtest` in `maxon-bin/driver/`.
-- **B, the RPC core** (sonnet): `stdlib/system/stream/contentLengthFrame.maxon` with its `files.txt` line, and `maxon-bin/jsonrpc/`.
+- **B, the RPC core** (sonnet): `stdlib/system/stream/contentLengthFrame.maxon` (no `files.txt` line: that list holds only conversions), and `maxon-bin/jsonrpc/`.
 - **C, the server** (opus): `maxon-bin/lsp/` (not the relay), plus the `lsp` row in `maxon-bin/commandline/` and its dispatch arm in `driver.maxon`. C works after A and B.
 - **D, the relay** (opus): `maxon-bin/lsp/relay*`, plus the capped retention type in `stdlib/system/subprocess/` and the driver runner that goes through it.
 - **E, the corpus** (sonnet):
   - `tests/lsp/` and its harness, converted;
-  - in `maxon-bin/driver/test.maxon`, one predicate: "a directory of `tests/` that holds a project file is a project, not programs". The three walker sites go through it.
+  - in `maxon-bin/driver/test.maxon`, one function that takes a directory of a corpus root and returns its role, from a closed set:
+    - programs;
+    - projects (`modules`);
+    - benchmarks (`bench`);
+    - own project (a `.maxproj` at its top, as in `tests/lsp`);
+    - hidden (a name starting with `.`).
+
+    Four sites match on the role, with no default arm: `collectPrograms`, `corpusRootOfDirectory`, `runTests`, and the walker site in `driver/rewrite.maxon`.
 - **F, the docs and clients** (sonnet):
   - the `docs/` sources, `README.md` and the hand-written `editor.md` and `later-releases.md`, followed by the site sync;
   - `claude-code-plugin/`, `.claude-plugin/marketplace.json`, `scripts/extension-release-gate.sh` and the other `lsp-server` occurrences (but not `vscode-extension/`, the released sections of `RELEASE_NOTES.md`, or the 0.6.0 blog and release-notes pages);
@@ -168,7 +181,11 @@ Each case is red today, because `maxon lsp` is an unknown command or the module 
   - a body edit, a signature edit and a generic-body edit;
   - a parse error, then its fix;
   - a file added and a file removed;
-  - a module added.
+  - a module added;
+  - a body edit that flips `diverges`;
+  - a body edit that flips a keeps or stores fact;
+  - an edit that adds a node above a function with a default;
+  - a body edit that changes none of these, where the namers must not be re-checked.
 - New cases:
   - #48: two unsaved buffers, one naming what only the other declares.
   - #165: an `end 'c'` label around a character literal `'c'`.
@@ -199,3 +216,4 @@ None. Rev 2 records the ruling on rev 1.
   - the command `maxon lsp` only;
   - the corpus predicate;
   - the gate and `COMPILER.md` edits after #448.
+- 2026-12-05, rev 3: the confirmation scout found two things. `shown` omits facts that callers read from non-generic bodies (diverges, alwaysThrows, keeps and stores, waits, lendsPlace). A body edit renumbers handles and node ids that other modules keep. The design now defines what another module reads as one exported digest in `ast`, made of facts and places (#453, which lands first and is shared with the disk cache). A re-check is at most two runs. The old rule \"a body edit re-checks its own module only\" and the handle-stability premise are withdrawn. The walker asks one function for a directory's role, in place of a predicate.
