@@ -115,7 +115,7 @@ The compiler has no language server: `maxon lsp` is refused as an unknown comman
 
 **`maxon-bin/lsp/`** declares its interface to the compiler, "check these texts, return a frozen snapshot", and `driver` implements it. `driver.run` dispatches `lsp`. It holds:
 - the session loop, open documents and their versions, UTF-16 positions and diagnostic publishing;
-- `codeAction` quick fixes and fix-all;
+- `codeAction` quick fixes and fix-all. Fix-all applies only the fixes that are the only change, and those are the quick fixes marked preferred (Design-fix);
 - definition, hover (#338: a type argument resolved with its enclosing type or extension as the site), documentSymbol, foldingRange, linkedEditingRange, rename, semanticTokens, completion and formatting;
 - the `maxon/*` extensions that the shipped clients call.
 
