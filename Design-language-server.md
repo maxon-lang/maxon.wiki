@@ -1,7 +1,7 @@
 # `maxon lsp` returns on the rewritten compiler, with the checked-state cache it needs (#405)
 
 STATUS: APPROVED 2026-12-05
-REV:    3
+REV:    4
 BASE:   8f5de8afdf (rebased from 77759e7350), 2026-12-05
 
 ## 1. The problem
@@ -86,17 +86,22 @@ The compiler has no language server: `maxon lsp` is refused as an unknown comman
 **A buffer that does not parse.** A syntax error in a body refuses that body, and the check reads nothing of it. Hover, definition and rename at a position inside a refused body or an abandoned declaration return the protocol's empty answer, never a token-level guess; everywhere else in the buffer they answer. Completion checks a speculative copy of the buffer with a placeholder identifier at the cursor, through the same overlay and store; this is rust-analyzer's marker-identifier completion. Without it, `x.` offers nothing.
 
 **The checked-state cache.** The driver keeps an in-memory store of each module's checked products and, beside them, the module's diagnostics per stage.
-- **What another module reads of a module is defined once, in `ast`,** as the module's *exported digest*. One function makes it from the module's published products once its check has ended, in two parts:
-  - **Facts:** every body-inferred fact of every function entry, exported or not, with no position. Each table keeps its cross-module, body-inferred facts in one record or one mask, and the digest writes that record or mask whole, never field by field.
-  - **Places:** every entry of the module's function and type slots by handle, with the nodes it names: `nodeID`, `bodyRef`, `endNode`, each `defaultExpr`, each constant's value node, and the keys of `Typing.lendsPlace`.
+- **Freshness is one key, made by one function in `maxon-bin/driver`, in two parts:**
+  - **The reach part:** the path, the index and the source digest of the module and of every module it reaches. `checkedKey` calls the same function after #453 (`checkedKey` is the unit key plus the reach part), so no second hashing of sources exists. The store does not use `checkedKey` whole, because the unit key holds summaries with leaf IR and the store never lowers.
+  - **The order part:** what the order task hands the check of the module, and of every module it reaches, from the whole project:
+    - the entry role (`entry` or `second`, depending on whose `main` comes first);
+    - the debug-stream name ids, which are numbered across every module;
+    - the refusal the order's outcome carries (recovered, or failed before aliases: a syntax error in any module reaches every module's check as `failedBefore` and turns off the value-following passes).
 
-  The build cache's summary holds the facts, and its checked-state key holds the places. The disk cache and the store both call this one function; neither hashes these fields itself. The function, and the disk cache's use of it, is #453, which lands first.
-- **Freshness.** A kept module is fresh when its source digest is unchanged and the `shown`, facts and places of every module it reaches are unchanged. The store never lowers, so leaf IR is not part of the test. A changed module set empties the store.
-- **A re-check is at most two runs** through the one scheduler path (Salsa's early cutoff; Go's content IDs):
-  1. the modules whose source, or whose reached `shown`, changed;
-  2. if any of them produced a different exported digest, every module that reaches one of them, in one run.
+    One function writes `CheckStart`'s check inputs whole, so a project-wide input added later is covered.
 
-  Nothing from the first run is published when a second run is owed, and no task is conditional. A body edit re-checks its namers only when its facts or places change.
+  A module is fresh only when its whole key is unchanged. A module the store holds no ended check for is never fresh. A changed module list, or changed options, empties the store. No places digest exists, and the facts digest decides nothing in the store: the facts-only early cutoff waits for #454, position-independent handles.
+- **A re-check is one run in the common case, and at most two.**
+  - The reach part picks the compiled set before the run: the edited modules and every module that reaches one.
+  - The order task makes every project-level decision over every module, kept or compiled: the entry plan (a kept module's `main` counts), the name ids, the cycle check and the outcome's refusal. The store gives it each kept module's recorded task states.
+  - If a kept module's order part differs from what it was checked under, the run ends at the order with nothing published, and is done once more with those modules, and every module that reaches them, added to the set.
+
+  This costs something, accepted until #454: an edit to a widely reached module re-checks all its namers, and a buffer flipping between parsing and not parsing re-checks the whole project.
 - **Diagnostics.** A fresh module is not re-run, and its kept diagnostics are merged with the new lists. The earliest-phase filter (`keepEarliestErrors`) is project-wide, so it is applied again over the merged lists. The server's diagnostics are exactly what `maxon check` prints for the same texts with the same options. There is one check path, with no single-buffer fast check beside it.
 - **`Compile` compiles a set of modules.** Today the frozen prefix is positional: in the driver (`slotOf` is `m - first`, with about 21 direct `first` comparisons in `graph.maxon`, `cache.maxon` and `tasks.maxon`) and in `ast` (`sealProject` in `ast/state.maxon`; `baseOf` with `baseTypes(firstSlot)` in `ast/project.maxon`). That becomes one notion: `Compile` holds its compiled set, "every module from `first` on" is one case of it, and every site goes through one predicate. The server has no second scheduler path.
 - **The scheduler entry.** A re-check enters through the same entry as `check`, with `keepsRunning`, and returns a frozen snapshot. A newer `didChange` supersedes a running check, and a result for a superseded version is dropped (gopls: immutable snapshots, overlays, stale results dropped).
@@ -185,7 +190,13 @@ Each case is red today, because `maxon lsp` is an unknown command or the module 
   - a body edit that flips `diverges`;
   - a body edit that flips a keeps or stores fact;
   - an edit that adds a node above a function with a default;
-  - a body edit that changes none of these, where the namers must not be re-checked.
+  - a body edit that changes none of these;
+  - a syntax error introduced, then fixed, in a module that K does not reach, where K has a finding from the value-following passes;
+  - a second `main` added, then removed, in an unrelated module;
+  - an edit to the low module's body and a check, then an edit to the top module and a check (the middle module is not kept from before the first edit);
+  - a name-id step, only if the server's check can enable the debug stream.
+
+  Every step asserts two things: its diagnostics equal a fresh check's, and the re-checked set is exactly the edited modules and the modules that reach them. A module that does not reach the edited one is not re-checked.
 - New cases:
   - #48: two unsaved buffers, one naming what only the other declares.
   - #165: an `end 'c'` label around a character literal `'c'`.
@@ -217,3 +228,4 @@ None. Rev 2 records the ruling on rev 1.
   - the corpus predicate;
   - the gate and `COMPILER.md` edits after #448.
 - 2026-12-05, rev 3: the confirmation scout found two things. `shown` omits facts that callers read from non-generic bodies (diverges, alwaysThrows, keeps and stores, waits, lendsPlace). A body edit renumbers handles and node ids that other modules keep. The design now defines what another module reads as one exported digest in `ast`, made of facts and places (#453, which lands first and is shared with the disk cache). A re-check is at most two runs. The old rule \"a body edit re-checks its own module only\" and the handle-stability premise are withdrawn. The walker asks one function for a directory's role, in place of a predicate.
+- 2026-12-05, rev 4: the store does not use the exported-digest cutoff. Freshness is one key with a reach part, shared with `checkedKey`, and an order part, made from `CheckStart`'s inputs written whole. A re-check is one run, or two when the order finds a kept module's order part changed. The facts-only cutoff returns with #454.
