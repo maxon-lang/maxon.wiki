@@ -1,6 +1,6 @@
 # Audit the duplication in maxon-bin/backend and maxon-bin/opt until the backend-opt ledger is audited
-STATUS: AWAITING APPROVAL
-REV:    1
+STATUS: APPROVED 2026-12-05 (REV 2)
+REV:    2
 BASE:   a79b4d698, tree clean, 2026-12-05
 
 ## 1. The problem
@@ -53,7 +53,7 @@ same time, and batches that share a file land in the order given):
    layout, colour, spill, align, vector256, pe, vexify, codegen, macho .maxtest; testing.maxon).
 2. **Entry stubs and green threads (13):** entry, entry_linux, entry_arm64, entry_macos, green, green_arm64, asm_x64.
 3. **Routines (15):** routines, routine_asm; one closed RoutineShape for emitDrop/emitCopy; a branch-if-zero helper.
-4. **Selection over FormID (12):** the x64/arm64 Selector twins become one isel.maxon function each over FormID.
+4. *Withdrawn.* The Selector twins are one-line writers over typed X64Form/Arm64Form with different operand slots; a fold over FormID is a thin wrapper and loses the check that a target emits only its own forms. Their groups are rows naming maxon#493.
 5. **Selection skeletons, arm64 offset and immediate ways, conventions (23):** isel, isel_x64, isel_arm64, strings,
    asm_arm64, encode_arm64, machine, mir, regs_*; one offset-way and one immediate-way function.
 6. **Encoders and assembler references (12 less the golden ones):** encode_x64, encode_arm64, branches, machine, linker, golden.maxtest.
@@ -65,7 +65,8 @@ same time, and batches that share a file land in the order given):
 10. **SSA, fold, CSE (12):** ssa, fold, cse, thread, select, edit.
 11. **Loop passes and the rest of opt (18):** edit, select, switches (stdlib sort), elements, unroll, licm, loops, analyses,
     rotate, optimizer, carries, rules, boxes, frameareas, copies, opt.maxtest.
-12. **Audited:** `audited` and the rows (STAY reasons; DESIGN rows naming their issues).
+10b. **Fold.evaluate and Ssa.instr** rewritten as a match naming every opcode, a landing of its own after batch 10.
+12. **Audited:** `audited` and the rows (STAY reasons; DESIGN rows naming their issues). It waits for the scanner fix, maxon#491, which re-seeds every ceiling; the 57 false groups get no rows.
 
 Within a batch, implementer pieces on disjoint files run in parallel; batches whose files are disjoint may be prepared
 in parallel, landed one at a time.
@@ -108,3 +109,5 @@ Alternatives rejected:
    accessor, a merge sort in `table`): task 12, or FOUNDs?
 
 ## 9. Amendments
+
+- 2026-12-05, REV 2, by ruling: the scanner's false groups are maxon#491 (skip `_gen.` files; trim a place's leading `end` lines; a run of one-shape statements counts as one statement), and landing 12 waits for it. Batch 4 withdrawn (maxon#493). A sort folds to the stdlib's only where it stays stable and no comparison closure sits on a hot path. A drifted copy folds only where both behave the same for every input their callers can give; otherwise it is a FOUND fixed first in its own landing with a test. The Splicer is in scope. Every fold whose home is `ir` or `table` is a FOUND and its group a row naming the issue. The arm64 offset and immediate decisions are functions returning an enum in the lowest backend file, no closure. vectorcalls: not a bug; its three declaration-site reports fold in batch 8. Ssa classify/collect are rows naming maxon#492. `create(0)`+reset sites in the area fold in their batches.
