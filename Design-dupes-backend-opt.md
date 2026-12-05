@@ -1,5 +1,5 @@
 # Audit the duplication in maxon-bin/backend and maxon-bin/opt until the backend-opt ledger is audited
-STATUS: APPROVED 2026-12-05 (REV 2)
+STATUS: STAGE 2/6 LANDED 3b9741ad (REV 2)
 REV:    2
 BASE:   a79b4d698, tree clean, 2026-12-05
 
@@ -112,3 +112,4 @@ Alternatives rejected:
 
 - 2026-12-05, REV 2, by ruling: the scanner's false groups are maxon#491 (skip `_gen.` files; trim a place's leading `end` lines; a run of one-shape statements counts as one statement), and landing 12 waits for it. Batch 4 withdrawn (maxon#493). A sort folds to the stdlib's only where it stays stable and no comparison closure sits on a hot path. A drifted copy folds only where both behave the same for every input their callers can give; otherwise it is a FOUND fixed first in its own landing with a test. The Splicer is in scope. Every fold whose home is `ir` or `table` is a FOUND and its group a row naming the issue. The arm64 offset and immediate decisions are functions returning an enum in the lowest backend file, no closure. vectorcalls: not a bug; its three declaration-site reports fold in batch 8. Ssa classify/collect are rows naming maxon#492. `create(0)`+reset sites in the area fold in their batches.
 - 2026-12-05, the rows of the split-out folds: C1/C5, C13/C33/C58, C18, C119 -> `maxon#460 task 5`; C91, C106 -> `maxon#460 task 10`; A41, A119 -> `maxon#493`; C16/C37/C46 -> maxon#495; C24 -> #496; C50 -> #497; C63 -> #498; C88 -> #499; B52 -> #500; B122 -> #501; A62/A123 -> #502. None is folded here.
+- 2026-12-05, staging, by the fleet's rule to land as few times as a task allows: batches 1 and 2 landed (3b9741ad, bef0bde3); the rest land as (i) the backend: batches 3, 5, 6, 7, 8; (ii) any drift fix the opt batches find, its own landing with its test; (iii) opt: batches 9, 10, 11; (iv) 10b; (v) audited, after maxon#491.
