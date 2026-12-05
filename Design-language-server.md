@@ -1,7 +1,7 @@
 # `maxon lsp` returns on the rewritten compiler, with the checked-state cache it needs (#405)
 
-STATUS: AWAITING APPROVAL
-REV:    1
+STATUS: APPROVED 2026-12-05
+REV:    2
 BASE:   77759e7350, tree clean, 2026-12-05
 
 ## 1. The problem
@@ -81,94 +81,121 @@ The compiler has no language server: `maxon lsp` is refused as an unknown comman
 
 ## 3. The approach
 
-**A language server built on the compiler itself, not the lexer.** The rewritten compiler checks past a failed declaration ("a failed declaration is marked, not fatal"). Every answer therefore comes from the checked state of the current buffers: diagnostics and quick fixes from `CompileError` and `Fix`, and definition, hover, symbols, labels and rename from `Resolution`, `Typing` and the tree's blocks. That one block model is the tree's own, which designs out #165 and #166. The old token-reading half (lexical hover and definition, the corpus of signature-folded files) is not rebuilt.
+**The server answers from the compiler's checked state, never from tokens.** The rewritten compiler checks past a failed declaration ("a failed declaration is marked, not fatal"). Diagnostics and quick fixes come from `CompileError` and `Fix`. Definition, hover, symbols, labels and rename come from `Resolution`, `Typing` and the tree's own blocks, the one block model, which designs out #165 and #166. The old token-reading half is not rebuilt.
 
-- **The checked-state cache** is a driver-owned in-memory store of each module's checked products, keyed by module, with the source digest it was checked from.
-  - An edit marks the module and every module that transitively names it as stale.
-  - A re-check runs the existing stage scheduler with the fresh modules frozen. This generalises the existing frozen prefix of `Compile.first` from a prefix to any set.
-  - The source of a check is an **overlay**: `project.SourceFiles` grows from replacing the directory listing to overlaying it, so every open buffer reads as unsaved (#48).
-  - The same store serves the in-process re-check test.
-- **One JSON-RPC core** in its own module, below `lsp` and reusable by MCP (#407):
-  - Content-Length framing in `stdlib/helpers/stream/contentLengthFrame.maxon`.
-  - Message parse and serialize, the error codes, request versus notification, and a method registry that both `initialize`'s capabilities and the dispatcher read.
-- **`maxon-bin/lsp/`** holds:
-  - the session loop, open documents with their versions, UTF-16 position mapping and the publishing of diagnostics (a result for a stale version is dropped);
-  - `codeAction` quick fixes and fix-all;
-  - definition, hover (with #338's type-argument site), documentSymbol, foldingRange, linkedEditingRange, rename, semanticTokens, completion and formatting (`syntax.formatSource`);
-  - the `maxon/*` extensions the shipped clients call.
+**A buffer that does not parse.** A syntax error in a body refuses that body, and the check reads nothing of it. Hover, definition and rename at a position inside a refused body or an abandoned declaration return the protocol's empty answer, never a token-level guess; everywhere else in the buffer they answer. Completion checks a speculative copy of the buffer with a placeholder identifier at the cursor, through the same overlay and store; this is rust-analyzer's marker-identifier completion. Without it, `x.` offers nothing.
 
-  It sits below `driver` and receives the compile service through an interface that `driver` implements, so the layering holds. `driver.run` dispatches `lsp` to it.
-- **The relay** comes back with its defects designed in:
-  - a slot stamp that tells a same-size replacement within one second apart (#296);
-  - one attach door re-entered on a timer through `Directory`'s doubling pause, never latched, with no give-up bound, re-checking even an unreadable slot (#291, #303, #304);
-  - one capped child-stderr retention in the subprocess library, used by the relay and the test harness (#215).
-- **The command is `maxon lsp`**, as #405's title and `docs/CLI_REFERENCE.md:532` say. The repository's own clients and scripts that spawn `lsp-server` move with it, except `vscode-extension/` (#406).
+**The checked-state cache.** The driver keeps an in-memory store of each module's checked products and, beside them, the module's diagnostics per stage.
+- **Staleness is decided by digests,** before the compile starts. A module is fresh when its source digest is unchanged and the `shown` digest of every module it reached is unchanged. Both are functions of text alone (`ModuleDigests` and `publicDigest` in `maxon-bin/driver/cache.maxon`). The hashing is shared with `keyOf` and `addNamedSummaries`; no second key is written.
+- **What an edit re-checks:**
+  - A body edit re-checks only its own module; rust-analyzer does the same: a body edit invalidates nothing outside it.
+  - A signature edit, or an edit to a generic body, changes `shown` and re-checks the modules that reach it.
+  - A changed module set, where places move, empties the store.
+- **Diagnostics.** A fresh module is not re-run, and its kept diagnostics are merged with the new lists. The earliest-phase filter (`keepEarliestErrors`) is project-wide, so it is applied again over the merged lists. The server's diagnostics are exactly what `maxon check` prints for the same texts with the same options. There is one check path, with no single-buffer fast check beside it.
+- **`Compile` compiles a set of modules.** Today the frozen prefix is positional: in the driver (`slotOf` is `m - first`, with about 21 direct `first` comparisons in `graph.maxon`, `cache.maxon` and `tasks.maxon`) and in `ast` (`sealProject` in `ast/state.maxon`; `baseOf` with `baseTypes(firstSlot)` in `ast/project.maxon`). That becomes one notion: `Compile` holds its compiled set, "every module from `first` on" is one case of it, and every site goes through one predicate. The server has no second scheduler path.
+- **The scheduler entry.** A re-check enters through the same entry as `check`, with `keepsRunning`, and returns a frozen snapshot. A newer `didChange` supersedes a running check, and a result for a superseded version is dropped (gopls: immutable snapshots, overlays, stale results dropped).
+- **Handle stability.** A re-checked module whose `shown` digest is unchanged gives the same `TypeID`s and `FuncID`s to the fresh modules that hold them. The disk cache already relies on this.
+
+**`project.SourceFiles` is a type with two explicit modes.** "Memory is the whole project" is the mode of single-file programs, `fix` and the test runners. "Memory lies over the disk" is the server's mode, so every open buffer reads as unsaved (#48). The mode is chosen at one constructor, and `listDirectory` matches on it.
+
+**One file stamp decides "changed since read"** for both the relay's slot and an unopened source file. It tells a same-size replacement within one second apart (#296).
+
+**The JSON-RPC core.** `maxon-bin/jsonrpc/` holds message parsing and serialisation, the error codes, the request/notification split, and one method registry that both `initialize`'s capabilities and the dispatcher read. It imports no compiler module, and the MCP server (#407) builds on it. The Content-Length framing is `stdlib/system/stream/contentLengthFrame.maxon`.
+
+**`maxon-bin/lsp/`** declares its interface to the compiler, "check these texts, return a frozen snapshot", and `driver` implements it. `driver.run` dispatches `lsp`. It holds:
+- the session loop, open documents and their versions, UTF-16 positions and diagnostic publishing;
+- `codeAction` quick fixes and fix-all;
+- definition, hover (#338: a type argument resolved with its enclosing type or extension as the site), documentSymbol, foldingRange, linkedEditingRange, rename, semanticTokens, completion and formatting;
+- the `maxon/*` extensions that the shipped clients call.
+
+**The relay.** It spawns the checkout's slot compiler as a child and replays the session to it.
+- A busy spawn is the typed `SubprocessError.busy` case. The relay re-checks it through one attach door, on a timer driven by `Directory`'s doubling pause. It never latches the busy state, sets no give-up bound, and re-checks even an unreadable slot (#291, #303, #304).
+- One capped child-stderr retention type lives in `stdlib/system/subprocess` (#215). Any existing copy in the driver's runners goes through it.
+
+**The command is `maxon lsp`,** with no `lsp-server` spelling, alias or dedicated refusal.
 
 **Alternatives rejected:**
-- *Port the old lexer-based server through `convert/`.* It would rebuild the #165/#166 class and a second, token-level model of the language beside the compiler's.
-- *No in-memory cache; re-check everything on each edit.* That is #405's missing piece, and it is too slow per keystroke on a large project.
-- *Put the server in `driver`.* `driver` is the top layer, and MCP could not reuse the core without it.
-- *A fresh `maxon check` child per edit.* That is a process per keystroke and keeps no state.
+- *Port the old lexer-based server.* It would rebuild the #165 class and a second model of the language.
+- *Re-check everything on each edit.* That leaves out #405's missing piece.
+- *Put the server in `driver`.* MCP could not reuse the core.
+- *A child `maxon check` per edit.*
 
 ## 4. Blast radius
 
 The implementers' partition (disjoint):
 
 - **A, the cache** (opus):
-  - `maxon-bin/driver/` (executor, graph, compile, a new cache-store file);
-  - `maxon-bin/project/project.maxon` (the overlay);
-  - the in-process re-check `.maxtest` in `maxon-bin/driver/`.
-- **B, the RPC core** (sonnet): `stdlib/helpers/stream/contentLengthFrame.maxon` with its `stdlib/files.txt` line, and a new `maxon-bin/jsonrpc/`.
-- **C, the server** (opus): `maxon-bin/lsp/`, plus the `lsp` row in `maxon-bin/commandline/` and its dispatch arm in `driver.maxon`. C works after A's interface and B's core exist.
-- **D, the relay** (opus): `maxon-bin/lsp/relay*`, plus the shared stderr retention in `stdlib/system/subprocess/`.
+  - `maxon-bin/driver/` (executor, graph, compile, `tasks.maxon`, `cache.maxon`, and a store file);
+  - `maxon-bin/ast/state.maxon` and `maxon-bin/ast/project.maxon`;
+  - `maxon-bin/project/project.maxon` (the two modes);
+  - the file stamp;
+  - the edit-sequence re-check `.maxtest` in `maxon-bin/driver/`.
+- **B, the RPC core** (sonnet): `stdlib/system/stream/contentLengthFrame.maxon` with its `files.txt` line, and `maxon-bin/jsonrpc/`.
+- **C, the server** (opus): `maxon-bin/lsp/` (not the relay), plus the `lsp` row in `maxon-bin/commandline/` and its dispatch arm in `driver.maxon`. C works after A and B.
+- **D, the relay** (opus): `maxon-bin/lsp/relay*`, plus the capped retention type in `stdlib/system/subprocess/` and the driver runner that goes through it.
 - **E, the corpus** (sonnet):
   - `tests/lsp/` and its harness, converted;
-  - the corpus walker's exclusion in `maxon-bin/driver/test.maxon`;
-  - the gate step (see §8).
-- **F, the docs** (sonnet):
-  - `docs/CLI_REFERENCE.md`, `DIFFERENCES.md`, `QUICK_REFERENCE.md`, `WRITING_MAXON_CODE.md` and `RELEASING.md`;
-  - `README.md`;
-  - the hand-written `website/.../cli/editor.md` and `later-releases.md`;
-  - `claude-code-plugin/.lsp.json` and its `plugin.json`, and `scripts/lsp_smoke.py` and `test-lsp-codeaction*.py` (the command name).
+  - in `maxon-bin/driver/test.maxon`, one predicate: "a directory of `tests/` that holds a project file is a project, not programs". The three walker sites go through it.
+- **F, the docs and clients** (sonnet):
+  - the `docs/` sources, `README.md` and the hand-written `editor.md` and `later-releases.md`, followed by the site sync;
+  - `claude-code-plugin/`, `.claude-plugin/marketplace.json`, `scripts/extension-release-gate.sh` and the other `lsp-server` occurrences (but not `vscode-extension/`, the released sections of `RELEASE_NOTES.md`, or the 0.6.0 blog and release-notes pages);
+  - deleting any `scripts/*lsp*.py` that the corpus makes redundant.
+- **After #448 lands, rebased on it:**
+  - the `maxon test tests/lsp` gate step, in `gate/suites/suites.maxon`, `gate/check/focused.maxon` and `focused.maxtest`. Its rule is `Rule.when` on the front end plus `maxon-bin/lsp/`, `maxon-bin/jsonrpc/`, `maxon-bin/driver/`, `maxon-bin/project/`, `stdlib/system/stream/`, `stdlib/system/subprocess/` and `tests/lsp/`;
+  - in `docs/COMPILER.md`, the layer list, the cache's description, and the framing file's path.
 
 ## 5. Obligations
 
-- No target-specific code: the server is portable Maxon.
-- No new diagnostic, unless the cache needs one; none is expected.
-- No change to `runtime/`.
+- The server is portable Maxon, with no target-specific code.
+- No new error code is expected.
+- No `runtime/` change.
 - A new `stdlib/` file is hand-written and graduated, with its `files.txt` line.
-- The new modules are added to the layer list. That list is in `docs/COMPILER.md`, which #448 is changing (see §8).
-- `maxon-bin/` changes, so `gate land` times the self-compile.
-- No `RELEASE_NOTES.md` entry: `lsp` is new to this compiler, and a command name is not such an entry.
-- Docs: `docs/CLI_REFERENCE.md` owns the command; the website's `editor.md` and `later-releases.md` are hand-written.
+- `maxon-bin/` changes, so the landing times the self-compile.
+- No `RELEASE_NOTES.md` entry: 0.6.0 shipped without a language server.
+- `docs/CLI_REFERENCE.md` owns the command.
 
 ## 6. Candidate acceptance
 
-Each is red today because `maxon lsp` is an unknown command or the module does not exist:
+Each case is red today, because `maxon lsp` is an unknown command or the module does not exist.
 
-- `tests/lsp/` converted from `385da0e54d^` for the methods above:
-  - diagnostics, including the lifecycle case;
-  - quick-fix, definition, hover, symbols and folding, rename and linked editing, semantic tokens, completion and formatting;
-  - the relay cases, among them a busy slot, a same-size replacement within one second, and an unreadable slot.
+- `tests/lsp/`, converted from `385da0e54d^`. Every old case is converted and green, or is named in the corpus notes with the issue that owns it:
+  - scriptlib: #423;
+  - lint: #414;
+  - lexical-model cases: each replaced by a case under the rule for a buffer that does not parse.
 
-  Left out: cases of features the rewritten compiler does not have (scriptlib, lint: `DIFFERENCES.md:1798-1801`) and #71's root-only case. Each exclusion is named in the corpus's notes.
-- The in-process re-check test in `maxon-bin/driver/`. A check, an edit and a re-check give exactly the diagnostics of a fresh check (stability), clear a fixed error (clearing), and leave untouched modules unchecked (isolation). It is red because no cache exists.
-- New cases for #48 (two unsaved buffers, where one names a declaration only the other declares) and #165 (an `end 'c'` label around a character literal `'c'`).
-- `tests/modules/…`: `maxon help lsp` describes the command.
+  #71's root-only case is converted to be root-proof, or names the issue that owns it.
+- The edit-sequence re-check test. Each step's diagnostics equal those of a fresh check. The steps are:
+  - a body edit, a signature edit and a generic-body edit;
+  - a parse error, then its fix;
+  - a file added and a file removed;
+  - a module added.
+- New cases:
+  - #48: two unsaved buffers, one naming what only the other declares.
+  - #165: an `end 'c'` label around a character literal `'c'`.
+  - An empty answer inside a refused body.
+  - Completion after a bare `x.`.
+- `maxon help lsp`.
+- The landing closes #405, #338 and #291.
 
 ## 7. Staging
 
-ONE `/land`. Nothing meets the staging test: the rewritten compiler needs no seed for this, no red predates it, and there is no ruling for two deliverables.
+ONE `/land`, with the full method set and the relay.
 
 ## 8. Open questions
 
-1. **Approve the approach**: the compiler-based server, the in-memory checked-state cache with an overlay, the JSON-RPC core in its own module `maxon-bin/jsonrpc/`, and the relay with its defects designed in.
-2. **The command name**: `maxon lsp` (recommended, #405's title), or `lsp-server` as the old compiler and the shipped clients spell it.
-3. **Files held by other tasks**:
-   - The `tests/lsp` gate step needs `gate/suites/suites.maxon` and `gate/check/focused.maxon`.
-   - The layer list and the checked-state cache's description are in `docs/COMPILER.md`.
-
-   Both are being changed by #448. Recommended: this change makes those small edits after #448 lands, rebasing on it; otherwise #448 adds them.
-4. **Scope**: the full method set the converted corpus covers, in one landing (recommended, as #405 says the corpus returns). Alternatively, diagnostics and quick fixes now, with the other methods as their own tasks.
+None. Rev 2 records the ruling on rev 1.
 
 ## 9. Amendments
+
+- 2026-12-05, rev 2: approved with these changes:
+  - staleness by digests;
+  - diagnostics kept per module, equal to `maxon check`'s;
+  - `Compile` over a set;
+  - `SourceFiles` with two modes;
+  - the rule for a buffer that does not parse, and completion by placeholder;
+  - handle stability;
+  - the framing in `stdlib/system/stream`;
+  - one file stamp;
+  - the command `maxon lsp` only;
+  - the corpus predicate;
+  - the gate and `COMPILER.md` edits after #448.
