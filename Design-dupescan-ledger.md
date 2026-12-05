@@ -201,3 +201,6 @@ None. REV 2 makes the changes the approval asked for.
   - the focused trigger includes `.maxonignore`;
   - the acceptance cases are added to match;
   - subset matching is moved to the rejected alternatives.
+- 2026-12-05, by ruling: the scanner parses each file with every `#if` branch kept (`syntax.parseEveryBranch`, the formatter's directive resolution and the recovering parse), so per-target copies are scoped by their own declarations, and the scanner names no target. A declaration written in two branches is two table entries.
+- Note on check 2: the lenient lex accepts layout the strict lex refuses (trailing whitespace, loose comment spacing). Such a file is neither skipped nor a crash: its parse fails and it stays in the corpus with scope `"`" everywhere, and the formatter gate keeps such a file off main.
+- Implementation notes: the parser's synthesized declarations (a union's case enum, a type's message union) open no scope; a bare `end` closes at its first `end` token at the declaration's depth; a place starting on a declaration's own `end` line is outside it. The step also fails on a missing ledger, a stray file in `tools/dupes/`, a file the scanner skipped, and rows unsorted or not separated by one blank line. The scan costs ~6.4 s against ~5.9 s before.
