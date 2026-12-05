@@ -90,10 +90,25 @@ None. This is the gate's own behaviour: its `.maxtest` files, and the scanner's 
 - **Rules reworded:** `maxon-bin/AGENTS.md`, the `land` skill and the `code-review` skill point at the step and its ledger
   in place of "run dupescan by hand". The step's area report names the groups a change took part in.
 
-**Pending ruling (QUESTION 110):** scope stability and path order.
-- **(a)** This task fixes the scanner's scopes and normalizes its paths to `/` at the corpus. It adds
-  `maxon-bin/dupescan/scopes.maxon`, the corpus or walk normalization, and `dupescan.maxtest` to the blast radius.
-- **(b)** The step lands keyed on today's scopes, the gate normalizes paths, and the scope fixes are a separate task.
+**The scanner's scopes come from the parser (ruled 2026-12-05).** The token walk in `scopes.maxon` is deleted.
+- **The table.** Each file is parsed as it enters the corpus, with `project`'s recovering parse
+  (`syntax.parseModuleFiles(..., recovers: true)`). The corpus keeps one flat table per file of every declaration with a body:
+  its start offset, the end of its `end` label (`endRef`), and its shown name.
+- **Shown names:**
+  - a function or method: its name;
+  - a test: `test '<name>'`, whether the name lexes as a Label or as a TestName;
+  - a type, union, enum, interface or service: its name;
+  - an extension: `extension <target as written, whitespace collapsed>`.
+- **Interface requirements** have no body and open no scope.
+- **A place's scope** is the chain of declarations open at the end of its first line, outermost first, joined by `.`, and
+  `""` at the top level.
+- **Broken code:** a declaration the parse abandoned opens no scope, and its places take the enclosing one.
+- **Paths:** `Corpus.add` stores each path with `/`, the one place it is normalized, and the corpus sorts on it. So the text
+  report, the JSON and the ledger read the same paths and order on every host, and the gate does no normalization.
+- **Checked before building on it:**
+  - a recovered parse keeps `endRef` on the declarations it does not abandon;
+  - the corpus's lenient lex accepts no file the parser's lex rejects outright;
+  - parsing every scanned file keeps the scan fast enough for a gate step (its cost goes in the report).
 
 **Alternatives rejected:**
 - **One ledger file:** every audit task would share it, and the plan forbids that.
@@ -114,18 +129,19 @@ None. This is the gate's own behaviour: its `.maxtest` files, and the scanner's 
   - `maxon-bin/AGENTS.md`, `.claude/skills/land/SKILL.md` and `.claude/skills/code-review/SKILL.md`;
   - `docs/COMPILER.md`, where the gate's steps are listed (it owns the gate's docs);
   - `tools/gate/README.md`, its module table.
-- **With (a):** `maxon-bin/dupescan/scopes.maxon` and `dupescan.maxtest`, plus the corpus path normalization in the dupescan
-  module.
-- **One implementer** works on disjoint files: the gate module, step and focused rule. With (a), a second takes the
-  scanner's scopes and paths, and the gate implementer seeds ceilings after the scanner change is in the tree.
+- **The scanner:** `maxon-bin/dupescan/scopes.maxon`, `corpus.maxon` and `dupescan.maxtest`, the corpus's path handling in
+  `maxon-bin/driver/dupescan.maxon`, and the dupescan section of `docs/CLI_REFERENCE.md`.
+- **Two implementers on disjoint files:** the scanner (`maxon-bin/dupescan`, `driver/dupescan.maxon`, CLI_REFERENCE) and the
+  gate (`tools/gate/dupes`, suites, focused, `tools/dupes`, the three rule texts). The gate's ceilings are seeded after the
+  scanner change is in the tree and the compiler is rebuilt.
 
 ## 5. Obligations
 
 - The gate is built by the seed, so `tools/gate/dupes` uses only what the seed compiles. Does the seed compile a program using
   stdlib `Json`? To be shown by the first gate build.
 - No `*_gen` files and no diagnostics.
-- With (a), the scanner change lands in `maxon-bin/`: a self-compile row is taken and a WATCH is read.
-- Docs: `docs/COMPILER.md` (gate steps), and `docs/CLI_REFERENCE.md` if dupescan's output changes under (a).
+- The scanner change lands in `maxon-bin/`: a self-compile row is taken and a WATCH is read.
+- Docs: `docs/COMPILER.md` (gate steps) and `docs/CLI_REFERENCE.md` (dupescan's scope and paths); the site is synced.
 
 ## 6. Acceptance
 
@@ -147,13 +163,16 @@ None. This is the gate's own behaviour: its `.maxtest` files, and the scanner's 
   - "every rule names a step" covers the new name.
 - **By hand:** the step on the tree is green at the seeded ceilings. A planted copy of a ~60-token function in
   `tools/gate/check` fails the step, naming `gate`, and is then removed.
-- **With (a), `maxon-bin/dupescan/dupescan.maxtest`** gains one case per scope defect:
-  - an interface's requirement does not leak into the next declaration;
-  - a parameter named `extension` opens no scope;
-  - a character literal opens no scope;
-  - `test 'codegen'` is a scope;
-  - an extension's scope is `extension <target>`.
-  - Each case is red on today's scanner.
+- **`maxon-bin/dupescan/dupescan.maxtest`**, one case each, red on today's scanner unless noted:
+  - a function after an interface's requirements;
+  - parameters named `extension` and `service`;
+  - a `'\n'` literal;
+  - `test 'codegen'`;
+  - `extension Array with X`;
+  - a method in a type (`T.m`; green today, kept as the baseline);
+  - a syntax error in one function, with its neighbours keeping their scopes;
+  - adding each of these tokens earlier in a file leaves a later place's scope unchanged;
+  - a backslash path is reported with `/`.
 
 ## 7. Staging
 
@@ -161,7 +180,6 @@ ONE landing.
 
 ## 8. Open questions
 
-- **Scope stability and path order:** QUESTION 110 and its addendum. The approval waits on that ruling.
 - **Approval of the approach:**
   - the ledger location `tools/dupes/`;
   - the row format;
@@ -170,4 +188,5 @@ ONE landing.
 
 ## 9. Amendments
 
-(none)
+- 2026-12-05: scopes from the parser and paths stored with `/` in the corpus, by ruling. The token walk is deleted, and the
+  gate does no path normalization.
