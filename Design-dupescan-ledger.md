@@ -1,6 +1,6 @@
 # The gate gains a dupescan step and its ledger (task 1 of #460)
-STATUS: AWAITING APPROVAL
-REV:    1
+STATUS: APPROVED 2026-12-05 (REV 2)
+REV:    2
 BASE:   b6415a8aa, tree clean, 2026-12-05
 
 ## 1. The problem
@@ -71,22 +71,29 @@ None. This is the gate's own behaviour: its `.maxtest` files, and the scanner's 
   - `stdlib`, `gen` (`tools/gen`), `runtime`, `gate` (`tools/gate`);
   - `cross-maxon-bin`, `cross-tree`.
   - A group belongs to the one area that holds all of its places. A group spanning `maxon-bin` areas goes to
-    `cross-maxon-bin`, and anything else to `cross-tree`.
+    `cross-maxon-bin`, and one spanning areas otherwise to `cross-tree`.
+  - **Never a fallback:** a place under no area's prefix fails the step, naming the file and the table to extend (a new
+    `tools/<dir>` today).
+  - `maxon-bin/Main.maxon`, `Testing/` and `mxdbg/` belong to `maxon-bin`. The twelve files map to #460's tasks 2-12, and task
+    12 owns both cross files.
 - **Ledger files** live in `tools/dupes/`, one `<area>.txt` each.
   - They sit outside `tools/gate/`, so a fold's ceiling change neither rebuilds the gate nor forces tier iii. No two audit
     tasks share a file.
   - Format: a header line, either `ceiling N` or `audited`.
   - Then rows separated by blank lines. A row is a `reason <text>` line followed by its place lines `<file>\t<scope>`, sorted.
   - A row is never keyed by line numbers.
-- **Checks:**
-  - **Ceiling area:** it fails when its count is over N. A count under N prints the number to set, but does not fail.
-  - **Audited area:** it fails on any group that no row explains.
+- **Checks** (the ledger is exact):
+  - **Ceiling area:** it fails when its count differs from N, above or below. The failure names the area and the number to
+    write, so a fold that is never followed by a lower N cannot leave room for new duplication.
+  - **Audited area:** rows and groups match one to one. A group is explained only when its (file, scope) multiset equals one
+    row's. A group with no row fails, and so does a row that matches no group (stale). Each failure prints the row as it
+    should now read.
   - **Every area:** a row with no reason fails, and so does a malformed line.
-  - **Explained:** a group is explained when its sorted (file, scope) pairs, duplicates kept, are within one row's pairs.
   - Paths in rows and in the comparison use `/`.
 - **Ceilings** are seeded with today's counts, measured by the step itself on the landed tree.
 - **Focused gate:** a new Match kind, a prefix AND a suffix. The rule is "a `.maxon` or `.maxtest` file under `maxon-bin/`,
-  `runtime/`, `stdlib/` or `tools/` changed, or a file under `tools/dupes/`". The CI full gate runs it always.
+  `runtime/`, `stdlib/` or `tools/` changed, a `.maxonignore` under those four roots (it changes what is scanned), or a file
+  under `tools/dupes/`". The CI full gate runs it always.
 - **Rules reworded:** `maxon-bin/AGENTS.md`, the `land` skill and the `code-review` skill point at the step and its ledger
   in place of "run dupescan by hand". The step's area report names the groups a change took part in.
 
@@ -114,8 +121,8 @@ None. This is the gate's own behaviour: its `.maxtest` files, and the scanner's 
 - **One ledger file:** every audit task would share it, and the plan forbids that.
 - **Ledgers under `tools/gate/`:** every ceiling change would rebuild the gate and force tier iii.
 - **Line-number rows:** they break on any edit above them, and #460 rules them out.
-- **Failing a count under its ceiling:** a fold would go red for forgetting a number. The printed note is enough, and the
-  audit tasks lower ceilings as they fold.
+- **A subset-matching row** (a group explained when its pairs sit within a row's): one broad row would hide any new group
+  among its scopes.
 - **The seed runs the scan:** it is frozen at an older scanner, and the ASSIGN says the tree's compiler.
 
 ## 4. Blast radius
@@ -146,20 +153,21 @@ None. This is the gate's own behaviour: its `.maxtest` files, and the scanner's 
 ## 6. Acceptance
 
 - **`tools/gate/dupes/dupes.maxtest`** feeds a small JSON text and ledger texts to the checker. Cases:
-  - a ceiling area over its ceiling fails, naming the area and both numbers;
-  - at or under its ceiling it passes, and under it prints the lower number;
-  - an audited area with an unexplained group fails, naming the group's places;
-  - a group whose pairs sit inside one row passes;
-  - a group split across two rows fails;
+  - a ceiling area over its ceiling fails, naming the area and the number to write;
+  - under its ceiling it fails the same way; at its ceiling it passes;
+  - an audited area with an unexplained group fails, naming the group's places and the row to add;
+  - a group whose (file, scope) multiset equals a row's passes;
+  - a group that is a strict subset of a row fails;
+  - a stale row, one that matches no group, fails;
   - a row with no reason fails;
   - a malformed header fails;
   - the areas: a group in `maxon-bin/check` only goes to `check`, one in `check` and `ir` to `cross-maxon-bin`, and one in
     `stdlib` and `tools/gate` to `cross-tree`;
-  - Windows paths compare equal to `/` paths.
+  - a place in no area fails, naming the file.
   - All of these are red today because the module does not exist; the red run is against a stub that throws.
 - **`tools/gate/check/focused.maxtest`:**
-  - "the rules choose by the paths" gains the step's positive and negative cases, a `.md` under `maxon-bin` and a `.maxon`
-    under `tests/`;
+  - "the rules choose by the paths" gains the step's positive cases (a `.maxon` under `stdlib/`, a `.maxonignore` under
+    `tools/`, a ledger file) and negative ones (a `.md` under `maxon-bin`, a `.maxon` under `tests/`);
   - "every rule names a step" covers the new name.
 - **By hand:** the step on the tree is green at the seeded ceilings. A planted copy of a ~60-token function in
   `tools/gate/check` fails the step, naming `gate`, and is then removed.
@@ -180,13 +188,16 @@ ONE landing.
 
 ## 8. Open questions
 
-- **Approval of the approach:**
-  - the ledger location `tools/dupes/`;
-  - the row format;
-  - the area table, especially the `scripts` area including `tools/envrun`, `tools/fuzzshards` and `tools/sampler`;
-  - a ceiling only fails when exceeded.
+None. REV 2 makes the changes the approval asked for.
 
 ## 9. Amendments
 
 - 2026-12-05: scopes from the parser and paths stored with `/` in the corpus, by ruling. The token walk is deleted, and the
   gate does no path normalization.
+- 2026-12-05, REV 2, by the approval's required changes:
+  - the ledger is exact: a ceiling fails above and below, and an audited area matches rows to groups one to one, with stale
+    rows failing;
+  - area assignment never falls back;
+  - the focused trigger includes `.maxonignore`;
+  - the acceptance cases are added to match;
+  - subset matching is moved to the rejected alternatives.
