@@ -1,6 +1,6 @@
 # An async call passes any number of argument words
 
-STATUS: RULED (2026-12-07), not yet landed
+STATUS: LANDED 1b579be5 (2026-12-08)
 
 The issue and its ruling: [maxon-lang/maxon#567](https://github.com/maxon-lang/maxon/issues/567).
 
