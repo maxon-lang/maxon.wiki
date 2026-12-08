@@ -1,5 +1,5 @@
 # A tuple cast converts each element through the scalar cast's one decision
-STATUS: APPROVED 2026-12-08
+STATUS: LANDED 49586ca3
 REV:    1
 BASE:   5f4fb81f, tree clean, 2026-12-08
 
