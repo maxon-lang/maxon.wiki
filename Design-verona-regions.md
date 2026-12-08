@@ -1,8 +1,8 @@
 # Memory safety from Project Verona (Reggio regions + services on cowns)
 
-Design issue: [#30](https://github.com/maxon-lang/maxon/issues/30) — the ruling that binds.
+Design issue: [#30](https://github.com/maxon-lang/maxon/issues/30) (closed, superseded).
 
-STATUS: STAGES S0–G LANDED (G 989d7182a1); the model loop is CLOSED at core-m3w-fa25 (red team AR clean); specs/model-*.md follow fa25 (c7e1f48a38); compiler agreement is open, tracked on #235, #243, #244, #245, #246, #232, #233 and the issues filed from N5; remaining: closing items, then Release
+STATUS: SUPERSEDED (2026-12-05). #30 is closed: the compiler written in Maxon (385da0e54d) has its own ownership memory model — owned values, one owner per value, and the type `frozen with T` (`docs/DIFFERENCES.md`) — not Verona regions and cowns. This page records the design as it stood in the old compiler (stages S0–G landed, the model loop closed at core-m3w-fa25) and binds nothing.
 
 ## Context
 
