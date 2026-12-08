@@ -51,7 +51,11 @@ The survey report, taken at BASE, holds it.
   It is total over the pairs the checker admits and panics on any other. Every pass matches it with no default arm, and a retagging pair never converts.
 - **The check.** `castBetween(at, src, target)` holds `checkCast`'s type-level tail. `checkTupleCast` keeps the arity check and recurses through it. Node-only work stays at the node.
 - **Literal operands.** A tuple literal's elements go through the node entry with the column's type, never `coerce`, and the literal is built at the target type.
-- **Lowering.** The per-form lowering is applied to each loaded element of the copy. One boxing helper serves both the node and the element. A failing element drops the copy.
+- **Lowering.** Every cast takes its operand, except a place rebrand, which reads it (ruling 10).
+  - A cast that can fail runs every fit and every recovery's type test on the whole operand before any element changes. A failure leaves an owned local that is the whole operand holding its value, and drops any other operand whole.
+  - The per-form lowering moves the taken elements into the target record and frees the operand's record without dropping them. Cast lowering makes no copy.
+  - One boxing helper serves both the node and the element.
+- **Ownership.** The ownership pass reads only the form's `canFail`. `ast.recoveredLocal` is the one kept-on-failure predicate for every form that can fail, and the cast arm has three arms: kept-on-failure local, place rebrand, consume.
 - **Frozen targets.** `T` vs `frozen with T`, at any depth, is E3005 with the freeze/thaw fix, given in castBetween.
 - **E3910** becomes one messages.tsv row.
 
@@ -94,6 +98,14 @@ Not touched: coerce's own rules, instantiateGeneric, backend/ and interp/.
   The entry reads: "A tuple literal under `as` checks each element as `element as T` does", with the Fix: "convert the element first, or annotate the binding instead of casting".
 
   A service's owner into its own handle column stays accepted through the node entry; this is confirmed in the red read.
+- **RELEASE NOTES (owed, ruling 10).** "A tuple cast takes its operand, as `let` does": the source cannot be used after a cast that converts an element, and a borrowed tuple cannot be cast. Fix: cast a copy, `t.clone() as T`.
+- Ruling 10's cases:
+  - a recovery element of a non-Copyable interface, succeeding and failing;
+  - a `noncopyable` record element beside a converting element;
+  - an owner element beside a converting element;
+  - the use-of-moved refusal after a converting cast, with the `.clone()` fix;
+  - a borrowed-operand refusal;
+  - no tuple cast lowers to a copy instruction.
 
 ## 7. Staging
 One `/land`.
@@ -102,3 +114,4 @@ One `/land`.
 None. The orchestrator ruled the decisions in ASSIGN 151.
 
 ## 9. Amendments
+- **2026-12-08, ruling 10 (#98):** a tuple cast takes its operand, and no cast copies. A converting tuple cast had deep-copied its source with no proof that it was Copyable, which trapped on a non-Copyable interface element. §3 and §6 above carry the rule. The general guard at the copy itself is #579.
