@@ -1,7 +1,7 @@
 # `maxon lsp` returns on the rewritten compiler, with the checked-state cache it needs (#405)
 
 STATUS: APPROVED 2026-12-05
-REV:    4
+REV:    5
 BASE:   8f5de8afdf (rebased from 77759e7350), 2026-12-05
 
 ## 1. The problem
@@ -79,7 +79,58 @@ The compiler has no language server: `maxon lsp` is refused as an unknown comman
    - `LspClient` spawns the real compiler over framed JSON-RPC and asserts typed results.
    - `verify-recheck` was an old developer command whose cases lived in `tests/warmRebuild/` and `tests/define/`.
 
-## 3. The approach
+## 3. One disk record
+
+The language server keeps one record of what it has read from the disk, and every disk read of a session goes through it (#537, #549). It also covers a library file added or removed between checks, which is seen as a change, and project-file inputs, which use the same test for "has this file changed" as every other file.
+
+**Landings.** Landing A, the record and the store's reads (#537, commit c881ca14), is in effect. Landing B, placement and project-file rosters (#549), and landing C, project-file inputs, are still to land; rules 7 and 8 describe the design they complete.
+
+**Why one record.** Without a single owner of what a session knows of the disk, every consumer reads the disk itself and nothing is shared:
+- Each check discovers the project afresh: it lists the program's directories and the standard library's, reading each entry's kind with a call per entry.
+- Each check stamps every module file, the library's ~186 among them.
+- Each request's move test lists every program directory and stamps every module file again, per project, and never lists the library's directories.
+- Placing a document lists every directory from it up to its workspace folder, with checkout tests, for every open document at every event.
+- "Has this file changed" is decided in several ways, and a file's digest has more than one definition.
+
+**The rules.**
+1. **One record, keyed by place identity (#544).**
+   - **A directory:** its stamp (modified and created times) and its entries. Each entry has a name and a kind; a link also has the identity and kind of what it names.
+   - **A file:** its stamp and the digest of its bytes. A value derived from those bytes, such as a project file's roster, may be recorded beside them, valid while the digest is.
+
+   No file text is recorded. The record is an index of readings, so no answer depends on how fresh it is.
+2. **One rule of use.** An entry is used only after its stamp is read again and agrees.
+   - When a directory is validated, each link it holds is resolved again.
+   - A stamp is read before the content it vouches for.
+   - Within one session event, or one load of a check, a stamp read once stands for the rest of it.
+   - A reading modified or created less than 2 s before the moment of reading is used but not recorded, since coarse file times can hide a second write in the same tick.
+   - Nothing is refreshed by a notification or a background sweep (#520).
+   - **"Moved" is one predicate.** A file moved when its digest changed; a new stamp over the same bytes moves nothing. A directory moved when its stamp changed, or when one of its links names another place or kind.
+3. **One owner.** A service of the session holds the record frozen and replaces it whole when it learns something. Every stat, listing, digest and merge runs as a message of that service or inside a check's own service, never on the strand. A check's coordinator takes a view before each lap of the load and hands back what the lap learned. The load never asks the record mid-step (E3221). Queries carry the event's number, and the record reads each stamp at most once per event.
+4. **One door to the disk.** Every function of the project layer that lists a directory, or reads a file's stamp or bytes, reads through the record view the load's `Walk` carries. A command-line load carries an empty view and keeps nothing, so `maxon build` and the server run one code path and cannot disagree.
+5. **A module's source digest is made from its files' digests,** by one function shared by the parse, the store and the build cache's key.
+6. **The store** reads library and program through the record. A stored check keeps the entries it used, the library's directories among them.
+7. **Placement (#549).** The climb from an open document to its workspace folder runs in the record's service from directory entries, once per event, for the open documents. The session keeps the event's climbs by document uri, and `placementOf` stays the one decider, computed in memory. A project file's roster climbs and reads the same way.
+8. **Project-file inputs** are record entries, with no separate stamping or digest. A run's baseline keeps its moment rule.
+
+**Precedent.**
+- gopls's `memoizedFS` (one memo per session, a stat at every use, nothing kept for a file modified less than 2 s ago) and cmd/go's same 2 s cutoff are adopted.
+- cmd/go lists a directory again at every use. Maxon instead trusts a directory's stamp, which changes whenever an entry is added, removed or renamed, because listing costs a call per entry. It still re-resolves links, since retargeting one may leave the directory's stamp alone.
+- gopls's change notifications are refused (#520).
+
+**Refused:**
+- a disk read outside the record;
+- a reading used without a fresh stamp from the current event or load;
+- recording a reading inside the cutoff;
+- a refresh by notification or sweep;
+- a second definition of a digest or of "moved";
+- recorded file text;
+- placement computed on the strand from the disk.
+
+**Not this class:** a handler waiting for a check inside the session loop (#550), the process ending below the command entry (#503), and child-process lifetime in the runtime (#504).
+
+**Breaking:** nothing. The build cache's module keys change once. `docs/CLI_REFERENCE.md` states that a change on disk is noticed at the next change or request that reads it, with no notification needed, and describes the read gate in `MAXON_LSP_GATES`.
+
+### The server and the checked-state cache
 
 **The server answers from the compiler's checked state, never from tokens.** The rewritten compiler checks past a failed declaration ("a failed declaration is marked, not fatal"). Diagnostics and quick fixes come from `CompileError` and `Fix`. Definition, hover, symbols, labels and rename come from `Resolution`, `Typing` and the tree's own blocks, the one block model, which designs out #165 and #166. The old token-reading half is not rebuilt.
 
@@ -229,3 +280,4 @@ None. Rev 2 records the ruling on rev 1.
   - the gate and `COMPILER.md` edits after #448.
 - 2026-12-05, rev 3: the confirmation scout found two things. `shown` omits facts that callers read from non-generic bodies (diverges, alwaysThrows, keeps and stores, waits, lendsPlace). A body edit renumbers handles and node ids that other modules keep. The design now defines what another module reads as one exported digest in `ast`, made of facts and places (#453, which lands first and is shared with the disk cache). A re-check is at most two runs. The old rule \"a body edit re-checks its own module only\" and the handle-stability premise are withdrawn. The walker asks one function for a directory's role, in place of a predicate.
 - 2026-12-05, rev 4: the store does not use the exported-digest cutoff. Freshness is one key with a reach part, shared with `checkedKey`, and an order part, made from `CheckStart`'s inputs written whole. A re-check is one run, or two when the order finds a kept module's order part changed. The facts-only cutoff returns with #454.
+- 2026-12-10, rev 5: the one disk record (#537). The language server keeps one record of what it has read from the disk, and every disk read goes through it (section 3). Landing A, the record and the store's reads, is in effect at c881ca14. Landing B (placement and project-file rosters, #549) and landing C (project-file inputs) follow.
