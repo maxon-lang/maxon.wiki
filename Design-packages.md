@@ -112,10 +112,14 @@ What exists today, which the design builds on rather than replaces:
     member its type already has. A member the compiler supplies to a type is a member the type already has.
     The roster is `equals`, `compare` and `hash` wherever the type's verdict supplies them, plus `clone`.
     Only the type's own package may declare one in its place; an extension in any other package that
-    declares it is refused (E3006). An interface extension's member is a default: it is not published onto
-    a conformer that declares the member or to which the compiler supplies it, in any package, and that is
-    not an error. An interface extension's default named `equals`, `compare`, `hash` or `clone` is never a
-    type's member.
+    declares it is refused (E3006). An enum's or union's `fromName` and `fromRawValue` are supplied too,
+    and are never declared in its place, in any package: a method, static `let` or field of that name is
+    refused where it is declared (E3006). One table of supplied members answers every door: a call on the
+    type, a method or extension method being added, and an interface requirement, which a supplied member
+    meets only with the requirement's exact signature (else E3016). An interface extension's member is a
+    default for every conformer, an enum or a union included: it is not published onto a conformer that
+    declares the member or to which the compiler supplies it, in any package, and that is not an error.
+    An interface extension's default named `equals`, `compare`, `hash` or `clone` is never a type's member.
 
 14. **The link selects and places; it changes no package's code.** One serial step joins the packages'
     images: symbols across packages, instance deduplication, dead-function elimination, data layout,
