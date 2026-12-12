@@ -55,6 +55,8 @@ Order rules: in batch, output written before a stop or exit arrives before that 
 
 A `DebugHost` in `debugger/host.maxon` is the one face the session sees. `hostChoice(target)` picks it at run time, and a host that the debugger does not support answers a refusal that names the target. The session carries no check of its own for which hosts it runs on.
 
+`DebugHost` is an interface that bounds the engine's host: `DebugEngine uses H where H implements DebugHost`. `launchOn(kind)` is the one exhaustive match over `hostChoice`'s served kind, and it calls the generic `drive` with the concrete host, so a new host fails the build until it implements every requirement. It is a generic engine over the host, since a match binds a union payload read-only (#646), and an interface value can hold neither a promise (E3919) nor meet a `ProgramMemory` bound (E3017). The front ends never name the type parameter: they reach the engine only through the session's entry, `runSession`, which takes the served `HostKind`.
+
 A `ProgramLaunch` is the one launch description every front end fills: executable, arguments, environment additions, working directory.
 
 | Front end | Fields |
