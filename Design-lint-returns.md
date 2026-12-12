@@ -237,3 +237,6 @@ Expected: `lint` prints the four findings in build's format on stderr and exits 
   - Built-ins are judged from their recorded lowering. A signature heuristic was refused: `Raw.loadAcquire` would earn a false E3064.
   - Rev 2's "no build cache under lint" is reversed: without the cache, every targeted spec run recompiles the library.
   - The area gains `tools/gen/builtin/outputs.maxon` (one emit call) and the regenerated `maxon-bin/mcp/instructions_gen.maxon`.
+- **2026-12-12, fact.** A module loaded from the cache runs nothing after its constants. Its instances (`instCache`, ast/types.maxon:2747) and closure FuncIDs (check/closures.maxon:276) are never created, and no map from a link name to a FuncID exists.
+  - So the facts hold every function and type reference as a link name, through a per-module name table, with references by index into it.
+  - One form serves lowered, restored, loaded, kept and shared modules. The join keys facts by link name, as the linker matches symbols.
