@@ -1,6 +1,6 @@
 # The debugger has one session and three front ends (#411)
 
-STATUS: PLANNED (#411)
+STATUS: LANDED (#411)
 
 The issue and its ruling: [maxon-lang/maxon#411](https://github.com/maxon-lang/maxon/issues/411).
 
@@ -45,6 +45,17 @@ Rules every front end shares:
 - A stop that lands while a front end is waiting for something else heads the next answer.
 - The engine is touched only on the session's pinned strand.
 
+### Call-entry rows and hidden inlined frames
+
+A statement whose code is only an inlined call has no code of its own outside the callee's body. The sidecar (mxdbg format 13) writes a `call-entry` row (`MxdbgLineFlagCallEntry`) at the start of each inline site's copy, outermost first, at the call's place, before the body's row; no nop pad is emitted, so `sameExecutable` holds.
+
+A stop carries a `hidden` count of the inlined frames beginning at its pc that it hides until stepped into, as gdb does:
+
+- A breakpoint stop takes the smallest hidden count among the holds that fired; a pause or fault has 0.
+- `step` at `hidden > 0` unhides the innermost hidden frame without running the program (`Motion.expose`), or runs over a copy of the runtime's as `next` does.
+- `next` and `until` start at the presented line and depth. A walk sets `left` only at a presented depth no deeper than its start, and lands with `clamp(D - startDepth, 0, E)` in the frame it started in, or `E` in any other frame.
+- Backtrace, frame numbering, `locals`, `print` and `threads` walk the presented frames.
+
 ### Session-owned output
 
 The program's output belongs to the session, and each front end renders it: `output` event lines in batch, `output` events with category `stdout` in DAP, the inherited streams in the conversation. The host face holds the queue, and the session reads it with `takeOutput`. The host prints nothing itself. The queue pushes back on the program at about 4 MiB.
@@ -79,9 +90,9 @@ A DAP `condition` goes through the one condition parser (the split is at the las
 
 ### `frame`
 
-`frame <n>` selects a frame of the focused thread, numbered logically (an inlined call is a frame). `print` and `locals` read in that frame, and the locals of an outer frame are found by the inline site. A motion or `gt` clears the selection. An outer frame's local whose place cannot be recovered answers `unavailable` with a reason.
+`frame <n>` selects a frame of the focused thread, numbered logically (an inlined call is a frame). `print` and `locals` read in that frame, and the locals of an outer frame are found by the inline site. `finish` acts on the selected frame, as gdb does (extending R7: a function's own body runs to its physical frame's return, an inlined body in the stopped frame walks out from its presented depth, and one inlined into an outer physical frame runs to that frame's return and then walks out). A motion or `gt` clears the selection. An outer frame's local whose place cannot be recovered answers `unavailable` with a reason.
 
-The MCP row is `debug_frame`. DAP's `scopes`, `variables` and a `frameId` evaluation select the frame first. There is no frame-locals entry beside the command set.
+The MCP row is `debug_frame`. DAP's `scopes`, `variables` and a `frameId` evaluation select the frame first; DAP's `stepOut` (which names a thread, not a frame) sends `frame 0` before `finish`. There is no frame-locals entry beside the command set.
 
 ### The one source-path resolver
 
@@ -91,7 +102,7 @@ The MCP row is `debug_frame`. DAP's `scopes`, `variables` and a `frameId` evalua
 
 DAP `launch` takes `test: {path, select}`, where `select` is the token `maxon test --list --json` reports. The adapter builds the tests, stages the binary and its sidecar in its scratch directory, and runs the one selected test under the debugger.
 
-The compiler decides the result. The test runner exports one function, `debuggedVerdict`, over its own exit codes, and the adapter ends the run with a `maxonTestVerdict` event: `passed`, `failed`, `leaked` or `errored`. The editor maps the verdict and keeps no copy of the protocol. A run the client terminates sends no verdict.
+The compiler decides the result. The test runner exports one function, `testVerdictOf`, over its own exit codes, and the adapter ends the run with a `maxonTestVerdict` event: `passed`, `failed`, `leaked` or `errored`. The editor maps the verdict and keeps no copy of the protocol. A run the client terminates sends no verdict.
 
 ### Not served
 
@@ -108,6 +119,8 @@ Changes to the batch and MCP streams that this design makes are documented in th
 - A dedicated command-source interface for the stdin reader: it would have one implementation, and the wait loop could still not name what it waits on.
 - Path handling in the DAP translator.
 - An interim wrapper around the REPL as the editor's debugger.
+- A nop pad emitted per inlined site: it breaks `sameExecutable` (call-entry rows replace it).
+- Always finishing frame 0 regardless of the selected frame.
 
 ## Prior art
 
