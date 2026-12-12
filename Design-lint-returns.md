@@ -1,6 +1,6 @@
 # `maxon lint [--tests] [--fix]` returns: every build rule plus E3064, E3065, E3092, E3219, before code generation (#414)
-STATUS: AWAITING APPROVAL
-REV:    1
+STATUS: APPROVED 2026-12-12 (rev 2)
+REV:    2
 BASE:   f3cfa21d8, tree clean, 2026-12-11
 
 ## 1. The problem
@@ -115,15 +115,27 @@ Expected: `lint` prints the four findings in build's format on stderr and exits 
   - Clean, it prints `Linted <paths>` and exits 0. Otherwise it prints build's diagnostics and exits 1.
   - `--fix` is `fixProgram` with the lint tier: the one repair engine, applying each finding's `onlyChange` repair round by round (choices stay `fix --choices`'s).
   - The spec runner and the LSP compile with the lint tier, as maxon's did. That puts the 97 cases in reach, and the 8 LSP cases return.
-- **E3064/E3065: a whole-program effect summary over the lowered IR**, computed in the project `program` task only when the lint tier runs.
-  - The checker records each discard site (a bare call statement, `_ = e`, an all-`_` tuple, a bare math intrinsic) with its callee and its statement's extent.
-  - The program task gives each site its verdict by maxon's rules (§2b), reading op effects from `ir/ops.tsv` and runtime entries' effect-freedom from a new column of `ir/runtime_entries.tsv` (a table, not a hand list).
-  - The repairs are `check/fixes.maxon` constructors: `discardFix` reused for E3064 (only when the statement's ops are effect-free and cannot abort), and an insert of `_ = ` for E3065.
-  - The summary lives in a new `driver/effects.maxon` (it reads IR, so it sits above `ir`).
-- **E3092/E3219: a reverse reference index built from the resolver's and the checker's existing maps** (`Resolution.decls`, typing `names`), plus the names spelled in inactive `#if` arms. It is built in `driver/` in the program task, again only under the lint tier.
+- **A lint compile has a goal of its own, `Goal.linted`**, a new member of the closed `Goal` set.
+  - It lowers bodies unoptimized, makes no code, and reaches the project `program` task. Every `match` over `Goal` names it, and the `== Goal.instances` early returns become one predicate.
+  - The tier set lives in `Options`. A lint compile restores and writes no build cache, decided by the one predicate `usesBuildCache`, never per command.
+- **E3064/E3065: effect-freedom is a per-module fact**, like Go's go/analysis facts and like this compiler's own `Product.verdicts` and `Leaves`.
+  - It is computed from each module's IR as lowered, before expansion and optimization, so a verdict is a property of the program.
+  - It is joined callee-module-first in a module stage that reads the modules it names (modules are acyclic, E2012), and stored on `Product`.
+  - The analysis lives in `opt`, beside `motionOf`'s per-op classification. `driver` only wires the stage (`tasks.maxon`, `graph.maxon`, `executor.maxon`).
+  - Dynamic dispatch and closure calls count as effects: that can miss a finding, but never refuses a program.
+  - Runtime entries' effect-freedom is a new `effects` column on the entry rows of `ir/runtime_entries.tsv` (a table, not a hand list).
+  - Discard sites (a bare call statement, `_ = e`, an all-`_` tuple, a bare math intrinsic) are a `Typing` map written by `check/stmts.maxon`. Each site is given its verdict by maxon's rules (§2b).
+  - Repairs: E3064 uses `discardFix`, only when the statement's ops are effect-free and cannot abort. E3065 inserts `_ = `.
+- **E3092/E3219: each module's outgoing references to top-level declarations are a per-module `Product`**, built at the end of its check.
+  - They are read from every reference map: `Resolution.decls`, `Resolution.memberRefs`, `Typing.names`, `calls`, `members`, `structLits`, `closures`, `iterations` and `hooks`, plus the names spelled in inactive `#if` arms.
+  - Kept and restored modules contribute too. The program task in `driver/` joins them.
   - E3092 credits a use from outside `parentPath(owner)`.
-  - E3219 is a liveness walk: roots are marked declarations, entry points, tests, and methods of marked types; edges run from the enclosing top-level declaration of a reference. A local `let`/`var` the checker binds and no node reads is E3219 too (Q2).
-  - Repairs: delete `export`; delete the declaration with its comments; rewrite an unread local `let x = e` to `_ = e`, which E3064 then deletes in the next round when `e` is pure.
+  - E3219 is a liveness walk. Roots are marked declarations, entry points, tests and methods of marked types; edges run from the enclosing top-level declaration of a reference.
+  - A local `let`/`var` nothing reads (params and `_` excluded) is also E3219, found from `Typing.names`' local entries, with its own `messages.tsv` row.
+  - Repairs:
+    - delete `export`;
+    - delete the declaration with its comments;
+    - rewrite an unread local `let x = e` to `_ = e` (`onlyChange` only where the value's drop releases nothing; a `var` assigned after it is bound gets no fix).
   - Both run only when the program has no other error (maxon's rule).
 - **Folds in the area:** `holdsKind`/`addKind` become `StringList.contains`. `isBlank`, `isCompound` and `at32` fold with their look-alikes where the duplication ledger groups them.
 
@@ -148,7 +160,7 @@ Expected: `lint` prints the four findings in build's format on stderr and exits 
 - **Stage 2** (E3092/E3219): a new `driver/references.maxon`; `driver/lint.maxon`; `check/fixes.maxon`; the remaining spec files, LSP cases and docs.
 - **Partition** (one implementer per row, disjoint files):
   - (A) tier column, generator, command and `--fix` wiring, spec runner, LSP tier, docs.
-  - (B) discard sites in `check/` and the effect summary in `driver/effects.maxon`.
+  - (B) discard sites in `check/`, the effect facts in `opt/`, and the new stage in `driver/tasks.maxon`, `graph.maxon` and `executor.maxon`. (A) takes `Goal.linted` and `Options`.
   - Stage 2 is one implementer.
 
 ## 5. Obligations
@@ -196,3 +208,18 @@ Expected: `lint` prints the four findings in build's format on stderr and exits 
 6. The MCP `check` lint case (`tests/servers/mcp/NOTES.md:11`) lives in an area another task holds. It is left listed, and raised with whoever coordinates.
 
 ## 9. Amendments
+
+- **2026-12-12, rev 2.** The approval review refuted §2a's claim that a `check` lowers IR.
+  - `goalOf` gives `Goal.instances`, and `lowersBodies(instances)` is false (graph.maxon:297-305), so `lowerModule` runs only `ir.findInstances` (tasks.maxon:955-959).
+  - `holdProgram` returns at once (tasks.maxon:1430). `check` takes the build cache, and a restored module runs no stage after its constants (cache.maxon:316-318). The LSP store lowers nothing and keeps modules between checks (store.maxon:343-345).
+  - Hence `Goal.linted` and per-module facts in place of a whole-program IR walk.
+  - The reference maps also include `memberRefs`, `calls`, `members`, `structLits`, `closures`, `iterations` and `hooks` (tables.maxon:160-227,489,735).
+  - The effects analysis moves from `driver/effects.maxon` to `opt`.
+- **Rulings (rev 2):**
+  - Q1, as recommended.
+  - Q2: E3219 covers unread locals, with its own message row; the `_ = e` fix is `onlyChange` only where the drop releases nothing.
+  - Q3: the spec runner uses the lint tier.
+  - Q4: the LSP publishes the lint tier from its one check path, and kept modules contribute.
+  - Q5: `lint --fix` covers every tier checked; `fix` stays at build.
+  - Q6: the MCP case stays listed.
+  - The `effects` column needs a change to the entry generator, `tools/gen/builtin/entries.maxon`, which reads columns by position.
