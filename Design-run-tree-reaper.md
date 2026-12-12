@@ -90,6 +90,28 @@ The hidden console's host (`conhost.exe`) is a member of the run's job: an end e
 Refused: always `CREATE_NO_WINDOW` (a terminal program's children would leave its console and lose Ctrl+C); a public
 show/hide option; fixing only the tests that showed it.
 
+## The WSL launcher (landed 4e11c5ef)
+
+WSL's per-launch `Relay` process is a child subreaper. When a process it adopted ends, it loops on `waitpid(-1)`; a
+launched program that writes its last line and exits during that loop is reaped with it, and Relay sends status 0 and
+shuts its output sockets without draining the program's pipe: the tail is lost. So a Linux program started from Windows
+through `wsl.exe` never runs as Relay's direct child: it runs under a launcher of ours.
+
+- The launcher is the program's own image, started with a second form of the reaper's marker (`maxon-launch`), checked
+  at the same entry before any scheduler exists. It sets `PR_SET_CHILD_SUBREAPER`, starts the program through the
+  reaper's start code, reaps every other child by id, then reaps the program and exits with its status: an exit code
+  unchanged, a death by signal re-raised on itself (default action, no core), an exec failure 127 for ENOENT and 126
+  otherwise, naming the path. Catchable signals it receives are forwarded to the program; it exits only after it.
+- The marker byte is made inside the distribution (`exec <exe> "$(printf '\001maxon-launch')" <exe> <args>`), never
+  passed through `wsl.exe`'s command line. One builder in the library (`Wsl.maxonProgram`) spells it, and every caller
+  starts a Maxon program under WSL through it; `Wsl.distributionProgram` starts the distribution's own programs, which
+  cannot be their own launcher.
+- Every Linux image carries the launcher (~7 KB of code): whether an image will be run under WSL is not a property of
+  the program. The reaper's own serving code stays behind its reach witness.
+- Refused: an environment word making the program itself a subreaper under WSL (it would change the program's own view
+  of its children under one runner only); reusing the reaper mode as it is (it needs a parent's relay); a separate
+  helper image staged in the distribution (#629 refused one); only reporting the behaviour to WSL.
+
 ## What else this changed
 
 - A run's child on Linux is a child of its reaper: `getppid`, `/proc`, `ps` and `Process.list()` name `maxon-reaper`,
