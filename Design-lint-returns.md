@@ -1,6 +1,6 @@
 # `maxon lint [--tests] [--fix]` returns: every build rule plus E3064, E3065, E3092, E3219, before code generation (#414)
 STATUS: APPROVED 2026-12-12 (rev 2)
-REV:    2
+REV:    3
 BASE:   f3cfa21d8, tree clean, 2026-12-11
 
 ## 1. The problem
@@ -117,12 +117,22 @@ Expected: `lint` prints the four findings in build's format on stderr and exits 
   - The spec runner and the LSP compile with the lint tier, as maxon's did. That puts the 97 cases in reach, and the 8 LSP cases return.
 - **A lint compile has a goal of its own, `Goal.linted`**, a new member of the closed `Goal` set.
   - It lowers bodies unoptimized, makes no code, and reaches the project `program` task. Every `match` over `Goal` names it, and the `== Goal.instances` early returns become one predicate.
-  - The tier set lives in `Options`. A lint compile restores and writes no build cache, decided by the one predicate `usesBuildCache`, never per command.
+  - The tier set lives in `Options` and in `CompileKeyInputs`, so lint entries never mix with build entries.
+  - A lint compile uses the build cache: an entry carries its module's unjoined effect facts, discard sites and reference product. The join runs in the program task on every compile.
+  - The spec runner's shared library is prepared at the lint tier, and its facts ride on `SharedRuntime`.
 - **E3064/E3065: effect-freedom is a per-module fact**, like Go's go/analysis facts and like this compiler's own `Product.verdicts` and `Leaves`.
   - It is computed from each module's IR as lowered, before expansion and optimization, so a verdict is a property of the program.
   - It is joined callee-module-first in a module stage that reads the modules it names (modules are acyclic, E2012), and stored on `Product`.
   - The analysis lives in `opt`, beside `motionOf`'s per-op classification. `driver` only wires the stage (`tasks.maxon`, `graph.maxon`, `executor.maxon`).
-  - Dynamic dispatch and closure calls count as effects: that can miss a finding, but never refuses a program.
+  - A function's fact holds:
+    - its own effect bit;
+    - the parameters it writes;
+    - the function-typed parameters it calls, directly or by forwarding them;
+    - its call sites, with their argument bindings.
+  - The program task joins the facts as a least fixpoint over the call graph. A bound `Closure` is judged by its body (a write to a capture is an effect), a `FuncValue` by its function's fact, and any other value is an effect.
+  - A `CallWitness` through an interface value is an effect. A constrained type parameter is bound per instance, so its calls are direct already.
+  - A built-in is judged from what its lowering emitted at that call site. One ir function wraps `intrinsicCall` and records, at the lint tier, the ops' effect bits, `rtEffects`, and callees.
+  - A built-in earns E3064 when that record shows no effect, and never earns E3065.
   - Runtime entries' effect-freedom is a new `effects` column on the entry rows of `ir/runtime_entries.tsv` (a table, not a hand list).
   - Discard sites (a bare call statement, `_ = e`, an all-`_` tuple, a bare math intrinsic) are a `Typing` map written by `check/stmts.maxon`. Each site is given its verdict by maxon's rules (§2b).
   - Repairs: E3064 uses `discardFix`, only when the statement's ops are effect-free and cannot abort. E3065 inserts `_ = `.
@@ -223,3 +233,7 @@ Expected: `lint` prints the four findings in build's format on stderr and exits 
   - Q5: `lint --fix` covers every tier checked; `fix` stays at build.
   - Q6: the MCP case stays listed.
   - The `effects` column needs a change to the entry generator, `tools/gen/builtin/entries.maxon`, which reads columns by position.
+- **2026-12-12, rev 3.** The implementer found three acceptance cases in discarded-results that need purity through closures, so the facts became per parameter and closure-aware (§3).
+  - Built-ins are judged from their recorded lowering. A signature heuristic was refused: `Raw.loadAcquire` would earn a false E3064.
+  - Rev 2's "no build cache under lint" is reversed: without the cache, every targeted spec run recompiles the library.
+  - The area gains `tools/gen/builtin/outputs.maxon` (one emit call) and the regenerated `maxon-bin/mcp/instructions_gen.maxon`.
