@@ -1,5 +1,5 @@
 # `maxon lint [--tests] [--fix]` returns: every build rule plus E3064, E3065, E3092, E3219, before code generation (#414)
-STATUS: STAGE 1/2 LANDED 4ad83900 (2026-12-12)
+STATUS: LANDED b6e9d408 (2026-12-12; stage 1 at 4ad83900)
 REV:    3
 BASE:   f3cfa21d8, tree clean, 2026-12-11
 
