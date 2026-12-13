@@ -1,5 +1,5 @@
 # build keeps a build record, says Up to date, takes --rebuild, and locks one output
-STATUS: APPROVED 2026-12-13 (the plan is maxon#419's comment "Ruling: the up-to-date build, first landing", R1–R6)
+STATUS: LANDED d7b61f0a (the plan is maxon#419's comment "Ruling: the up-to-date build, first landing", R1–R6)
 REV:    1
 BASE:   b5ed9be1d0, tree clean, 2026-12-13
 
