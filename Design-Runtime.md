@@ -8,7 +8,7 @@ Maxon's runtime copies Go's runtime design. A mechanism that differs from Go's h
 
 A runtime change names the Go mechanism it copies. A change to how `runtime/` locks, waits, wakes, schedules, polls, keeps time, starts or waits for a process, handles a signal, preempts or allocates names the Go file and function it copies, in its commit message (`lock_spinbit.go` `lock2`) and in the function's comment ("Go's lock2"). Where it differs from Go, the comment states the reason that still binds: the ownership model, a target, or no collector. The reviewer reads that Go function beside the change, and refuses a change that names neither. The rule is in `maxon-bin/AGENTS.md`.
 
-## Waiting and locks (#673)
+## Waiting and locks (#678, part 1)
 
 The runtime copies Go's `lock_spinbit.go` and its per-M semaphore.
 
@@ -31,11 +31,11 @@ The runtime copies Go's `lock_spinbit.go` and its per-M semaphore.
 ## The audit (2026-12-13)
 
 **Defects:**
-- **#673:** locks and one-word waits spin and yield.
-- **#674:** a readied list from the event queue goes to one processor (Go's `injectglist`).
-- **#675:** the monitor wakes every 10 ms while the program is idle (Go's `sysmonwait`).
-- **#676:** pooled stacks on Linux and macOS keep their pages (Go's `gfput` / `stackfree`).
-- **#677:** a green thread held by the debugger is polled, not parked.
+- **#678 part 1:** locks and one-word waits spin and yield.
+- **#678 part 2:** a readied list from the event queue goes to one processor (Go's `injectglist`).
+- **#678 part 3:** the monitor wakes every 10 ms while the program is idle (Go's `sysmonwait`).
+- **#678 part 4:** pooled stacks on Linux and macOS keep their pages (Go's `gfput` / `stackfree`).
+- **#678 part 5:** a green thread held by the debugger is polled, not parked.
 - **#671:** an exit waiter that is never woken, and pipes still held after the end.
 
 **Justified differences:**
