@@ -128,7 +128,7 @@ The language server keeps one record of what it has read from the disk, and ever
 - recorded file text;
 - placement computed on the strand from the disk.
 
-**Not this class:** a handler waiting for a check inside the session loop (#550), the process ending below the command entry (#503), and child-process lifetime in the runtime (#504).
+**Not this class:** a handler waiting for a check inside the session loop (section 3a), the process ending below the command entry (#503), and child-process lifetime in the runtime (#504).
 
 **Breaking:** nothing. The build cache's module keys change once. `docs/CLI_REFERENCE.md` states that a change on disk is noticed at the next change or request that reads it, with no notification needed, and describes the read gate in `MAXON_LSP_GATES`.
 
@@ -183,6 +183,36 @@ The language server keeps one record of what it has read from the disk, and ever
 - *Re-check everything on each edit.* That leaves out #405's missing piece.
 - *Put the server in `driver`.* MCP could not reuse the core.
 - *A child `maxon check` per edit.*
+
+## 3a. The session loop owns every wait (#550)
+
+**Who takes events.** Only the session loop's `nextEvent` takes an event of a check, a run, a speculation or a generate, plus `stopWork` once the session is ending. No handler waits for one.
+
+**Notifications never wait.** A project file whose run needs its project-file check enters the run's `awaitingCheck` stage. A trust change asks each run to stop, and does not wait for the ends.
+
+**A request that needs its project's current snapshot, or its project file's first run, is parked.** It is answered later through #520's deferred reply. After every event, the loop advances in this order:
+1. waiting runs;
+2. parked requests, in park order;
+3. `startDue`.
+
+A parked request is answered:
+- when its document's project is settled;
+- with `-32801` (ContentModified) if its document's version changed or it closed while parked. Superseded checks are stopped, so no snapshot of that text will exist;
+- with `-32800` if the session ends first.
+
+Completion's speculation is answered when the loop takes its end in, or with `-32801` if a change stops it.
+
+**Settled is one predicate.** A project is settled when it is not checking, not due, has a snapshot, and no file its last check read has moved. Requests, `maxon/listProjects` and waiting runs all read it.
+
+**One run per project-file path at a time**, counting a run that is still ending.
+
+**Prior art.**
+- gopls never blocks its reader, and its notifications only update the session and schedule diagnosis. Adopted.
+- gopls answers requests in arrival order. Departed from: this defect is one project's wait delaying another's answer, so answers go by readiness.
+- gopls answers on the arrival snapshot. Departed from: superseded checks are stopped, so the answer is ContentModified, as rust-analyzer does.
+- The old compiler ran `.maxproj` off the loop. Adopted. Its answers from stale facts stay refused (#405).
+
+A handler may still await a bounded question to the disk record's service (#520). `$/cancelRequest` is separate work.
 
 ## 4. Blast radius
 
@@ -283,3 +313,4 @@ None. Rev 2 records the ruling on rev 1.
 - 2026-12-05, rev 3: the confirmation scout found two things. `shown` omits facts that callers read from non-generic bodies (diverges, alwaysThrows, keeps and stores, waits, lendsPlace). A body edit renumbers handles and node ids that other modules keep. The design now defines what another module reads as one exported digest in `ast`, made of facts and places (#453, which lands first and is shared with the disk cache). A re-check is at most two runs. The old rule \"a body edit re-checks its own module only\" and the handle-stability premise are withdrawn. The walker asks one function for a directory's role, in place of a predicate.
 - 2026-12-05, rev 4: the store does not use the exported-digest cutoff. Freshness is one key with a reach part, shared with `checkedKey`, and an order part, made from `CheckStart`'s inputs written whole. A re-check is one run, or two when the order finds a kept module's order part changed. The facts-only cutoff returns with #454.
 - 2026-12-10, rev 5: the one disk record (#537). The language server keeps one record of what it has read from the disk, and every disk read goes through it (section 3). Landing A, the record and the store's reads, is in effect at c881ca14. Landing B, placement and project-file rosters (#549), is in effect at 0e8550e6. Landing C, project-file inputs, is in effect at baf1aee2. The rev is complete.
+- 2026-12-14, rev 6: the session loop owns every wait (#550, section 3a). A request that needs a check parks on it and gets a deferred reply, which amends #520's "a request waits for" its check.
