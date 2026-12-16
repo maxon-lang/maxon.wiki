@@ -1,6 +1,6 @@
 # Library cache content does not depend on the process hash seed
 
-STATUS: APPROVED (with amendments, section 9); in progress
+STATUS: SUPERSEDED (2026-12-16). #178 is closed: the compiler written in Maxon (385da0e54d) has no library cache and no stored hash seed. Its build cache keys every module entry and checked state by content, and its digests are the compiler's own unseeded hasher. The property this page set out to hold, the same cache under every process seed, is pinned by `build-under-three-hash-seeds-and-at-one-worker-writes-the-same-cache-entries` (#421's `library-cache-*` ruling). This page records the design as it stood in the old compiler and binds nothing.
 REV:    1
 BASE:   f4ebde918, 2026-11-17
 
