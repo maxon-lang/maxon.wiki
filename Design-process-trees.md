@@ -1,11 +1,12 @@
 # A run's process tree on every host: held groups on macOS
 
-STATUS: LANDED 763c9479 (2026-12-13)
+STATUS: LANDED 763c9479 (2026-12-13); an attached run ends with its program: LANDED bf92115d9 (2026-12-16)
 
 The design issue: [maxon-lang/maxon#660](https://github.com/maxon-lang/maxon/issues/660). The red it fixes:
 [maxon-lang/maxon#658](https://github.com/maxon-lang/maxon/issues/658). It extends the ruling of
 [#629](https://github.com/maxon-lang/maxon/issues/629), recorded in [Design-run-tree-reaper](Design-run-tree-reaper), on
-Windows and Linux, and gives macOS a rule of its own (ruling A).
+Windows and Linux, and gives macOS a rule of its own (ruling A). A run's tree ends with its program by the ruling of
+[maxon-lang/maxon#504](https://github.com/maxon-lang/maxon/issues/504).
 
 ## The rule on each host
 
@@ -14,14 +15,42 @@ Windows and Linux, and gives macOS a rule of its own (ruling A).
   object, which nothing inside it leaves; Linux by the run's reaper, a child subreaper that every process of the tree
   descends from. A stop is applied on the return to user mode, after an exec or a fork completes, so a confirmed stop
   is exact.
-- **macOS (ruling A):** each start leads its own group; a run's end reaches its child's group. A run's tree is the live
-  members of the process groups the run holds, and nothing else. A group that the child's own starts lead is the
-  child's to end, not the run's. A process that leaves its group (`setpgid`, `setsid`, a detach made inside the tree,
-  the child of a nested Maxon run) is outside the tree: every end leaves it running and none reports it.
+- **macOS (ruling A):** each start has a group of its own, led by the run's anchor, which the child joins; a run's end
+  reaches that group. A run's tree is the live members of the process groups the run holds, and nothing else. A group
+  that the child's own starts lead is the child's to end, not the run's. A process that leaves its group (`setpgid`,
+  `setsid`, a detach made inside the tree, the child of a nested Maxon run) is outside the tree: every end leaves it
+  running and none reports it.
 
-A program's own `runDetached` belongs to none of its runs on any host. A deadline, `StreamingSubprocess.endTree()`, an
-open process's handle end (`killTree`, `__Builtins.processEndTree`) and the end of a program's own descendants
-(`Process.endDescendants`, the exit gate of a test) hold the same rule on each host.
+A program's own `runDetached` belongs to none of its runs on any host. A member's detach (a process of the tree that
+starts one) stays in the run's tree on Windows and Linux; on macOS it leaves the held groups (#660 A). A deadline,
+`StreamingSubprocess.endTree()`, an open process's handle end (`killTree`, `__Builtins.processEndTree`) and the end of a
+program's own descendants (`Process.endDescendants`, the exit gate of a test) hold the same rule on each host.
+
+## An attached run ends with its program
+
+Every attached run's tree ends with the program that started it, however the program dies, on every host. No caller
+asks for it, and no command lists it. Only the program's own `runDetached`, which is not a run, outlives the program.
+
+A finished or released run keeps its tree until the program ends or the tree is empty: a run that has returned is still
+held, and what it left running ends with the program.
+
+An end at a program's exit names none of the trees of the program's own attached runs: they end with the program, and
+the exit's end waits for them within its bound (Linux `orphanExited`, macOS `roleAwaited`).
+
+- **Windows** (the floor is Windows 10): the child is created inside its run's jobs through
+  `PROC_THREAD_ATTRIBUTE_JOB_LIST`, so a suspended child has no window before it is assigned. The outer job is
+  kill-on-job-close and only the program holds its handle, so no child inherits it and the program's end closes it. A
+  finished run's job whose tree still runs is kept in a set the program owns, swept by the job's active-process count;
+  no job message is relied on. A detach is created suspended inside a kill-on-close guard given through the job list,
+  joins its pid-named job, is resumed, and only then is the guard's kill lifted: at no point is it outside a job that
+  would end it.
+- **Linux:** the run's reaper watches the program's pidfd. When it fires, the reaper ends the subtree through
+  `endBelow`, the one routine that ends a tree, before it exits.
+- **macOS:** the anchor is started first and leads the group; the child joins it. A start pipe per run keeps the
+  anchor until the child has joined. On the program's end the anchor ends its group by the loop of "An end: kill, list
+  again, repeat" below, then exits.
+
+The cost of a run's start, measured with and without the change: unchanged on Windows and Linux, about +9% on macOS.
 
 ## Why macOS has no reach past its groups
 
@@ -34,10 +63,11 @@ sweep, the parent-unique-id link and the walk by parent. What remains is exact: 
 ## Held groups
 
 A group is held by its leader while the leader is this program's child and unreaped, alive or a zombie, or by an
-**anchor**: the program's own image, started again with the reserved marker `\x01maxon-anchor` and the group's id,
-into that group. An anchor runs before the scheduler with raw calls, reads a pipe from the program and writes to the
-null device, and exits when the program ends or once its group has no live member but itself. No end answers an
-anchor, as no end answers a Linux reaper; it is ended with its group. An anchor is not a parent.
+**anchor**: the program's own image, started again with the reserved marker `\x01maxon-anchor`. An attached run's
+anchor is started first and leads the group, and the child joins it; a start pipe per run keeps the anchor until the
+child has joined. An anchor runs before the scheduler with raw calls, reads a pipe from the program and writes to the
+null device, and exits when the program ends (after ending its group) or once its group has no live member but itself.
+No end answers an anchor, as no end answers a Linux reaper; it is ended with its group. An anchor is not a parent.
 
 One membership predicate (`adoptRound`) serves every end: a process is in the tree when it is a live member of a held
 group.
@@ -50,8 +80,8 @@ admits that on darwin a signal can reach the wrong process (`os/wait_unimp.go`),
 
 A group-leading child is reaped one way only:
 
-- **A wait's reap** (an attached run, which needs `wait4`'s usage) puts an anchor into a group that has another live
-  member, then reaps.
+- **A wait's reap** (an attached run, which needs `wait4`'s usage) reaps a child that does not lead its group: the run's
+  anchor leads and holds it.
 - **Any other reap** (a renounced run, a detached child: the event queue's) leaves the leader a zombie, looked at
   again on a timer, until its group has no other live member. The program's end settles the held zombies.
 - A group that kept a live member but could not be held makes the end that needs it "not seen": it answers
@@ -132,6 +162,10 @@ no child left.
 
 ## Refused
 
+- **`PDEATHSIG`.** It belongs to a thread, not to the program.
+- **A per-command list** of the runs that end with the program. Whether a run ends with its program is a property of
+  every run.
+- **Any process listing or time grace** to find or to wait for a run's leftovers.
 - **A signal and a grace in place of the handshake** (SIGTERM, then a kill after a grace). A grace that decides a
   correct child's outcome is a timer deciding correctness; and inner starts cannot be kept in the outer group.
 - **A pid-named list file of scratch paths, under a lock.** It is a second store, outside the process, for state the
