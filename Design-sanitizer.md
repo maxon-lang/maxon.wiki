@@ -1,10 +1,10 @@
 # One native sanitizer, `--sanitize`, checks the code that ships and replaces the interpreter
 
-STATUS: proof layer landed
-REV:    2
+STATUS: the proof and heap layers have landed (8e198a466). The access, ownership and concurrency layers are parked behind the parity work (#421, #445 and the `returns-later` features); #424 stays open, Ready, at P3.
+REV:    3
 BASE:   fc5b7a556f1f
 
-The issue: [maxon-lang/maxon#424](https://github.com/maxon-lang/maxon/issues/424), the ruling "the sanitizer's design". It fills the run-time half of [maxon-lang/maxon#583](https://github.com/maxon-lang/maxon/issues/583), whose compile-time verifier stays its own issue. [maxon-lang/maxon#353](https://github.com/maxon-lang/maxon/issues/353) item 2 reads `test --sanitize`. `MAXON_SANITIZE` joins the single table of runtime variables of [maxon-lang/maxon#708](https://github.com/maxon-lang/maxon/issues/708).
+The issue: [maxon-lang/maxon#424](https://github.com/maxon-lang/maxon/issues/424), the ruling "the sanitizer's design". It fills the run-time half of [maxon-lang/maxon#583](https://github.com/maxon-lang/maxon/issues/583), whose compile-time verifier stays its own issue. [maxon-lang/maxon#353](https://github.com/maxon-lang/maxon/issues/353) item 2 reads `test --sanitize`. `MAXON_SANITIZE` is a row of the single table of runtime variables of [maxon-lang/maxon#708](https://github.com/maxon-lang/maxon/issues/708) (closed), `backend/abi.tsv`.
 
 ## 1. What the sanitizer is for
 
@@ -53,7 +53,7 @@ One report form ends the program.
 
 - The first report ends the program through the fatal door: the claim, the line, then every green thread's listing. The fatal door and the sanitizer's share one listing call.
 - The exit code is 66, a `const` row of `backend/abi.tsv`, `sanitizerExitCode`.
-- The first line is `sanitizer: <kind> at <function>[ (<file>:<line>:<col>)]: <detail>`. The detail texts are the interpreter's. Later layers add `freed at:` and `allocated at:` sections.
+- The first line is `sanitizer: <kind> at <function>[ (<file>:<line>:<col>)]: <detail>`. The detail texts are the interpreter's. A heap report adds `freed at:` and `allocated at:` sections (section 9).
 - The kind names are the interpreter's, from one generated table that the runtime, the compiler and `violationName` all read.
 - `--sanitize` does not force debug info.
 
@@ -74,6 +74,8 @@ A compile option that only tests set, never the command line, mutates the lowere
 - `interp.run` on the same planted IR reports the same kind;
 - the unplanted program is clean under `--sanitize`.
 
+The plants of the heap layer are `doubleDrop`, `copyAfterDrop`, `storeAfterDrop`, `releaseTwice`, `retypedDrop` and `droppedDrop`. Five of them have the interpreter report the sanitizer's kind on the same planted IR. `retypedDrop`, which gives the drop of a frozen value of count 1 a one-word record's type, is the one the interpreter does not catch: it drops by the object's kind, never by the type the IR names, so the retyping changes nothing it sees, and the sanitized build reports `reference count` (freed while held). Its test asserts that the interpreter reports none. The holders case of that kind, a place that holds a shared value its count does not count, needs the ownership layer's owner words.
+
 ## 8. The spec lane
 
 The spec lane runs sanitized native code and no longer runs the interpreter.
@@ -88,19 +90,29 @@ The spec lane runs sanitized native code and no longer runs the interpreter.
 | Layer | What it checks | State |
 |---|---|---|
 | Proof | proven access out of range, read of an empty slot | landed |
-| Heap | per-box metadata, poison, quarantine, double free, reference-count underflow, freed-while-held, leaks | designed |
-| Access | each managed load and store against a page map, the box and its state | designed |
-| Ownership | owner words, exclusivity, freeze marks | designed |
-| Concurrency | the domain rule, FastTrack, randomised scheduling, the backpressure oracles | designed |
+| Heap | per-box metadata, poison, quarantine, double free, reference-count underflow, freed-while-held, leaks | landed |
+| Access | each managed load and store against a page map, the box and its state | parked behind the parity work |
+| Ownership | owner words, exclusivity, freeze marks | parked behind the parity work |
+| Concurrency | the domain rule, FastTrack, randomised scheduling, the backpressure oracles | parked behind the parity work |
+
+The access, ownership and concurrency layers wait behind the parity work (#421, #445 and the `returns-later` features). The later layers go beyond parity with the old compiler, whose only sanitizer was a check of reference counts; the proof and heap layers ship, and the issue stays open, Ready, at P3, for them.
 
 **Heap.**
 
-- Per-box metadata outside the box: state, type, size, the allocation site, and the free site and reason.
-- Freed boxes are poisoned, and a FIFO quarantine with a byte cap holds them.
-- Double free, reference-count underflow and freed-while-held are reported at the doors.
-- Leaks name each box's type and allocation site.
-- `MAXON_SANITIZE=frees=1` logs every free, in place of `interp --frees`.
-- `HeapStats` reads the plain build's figures.
+Every box a heap gives in a sanitized build has a record kept outside it, in runtime memory the program heap never holds. No box changes size or class: there is no header, redzone or prefix.
+
+- **The page map**, `runtime/sanitize.maxon`, is Go's three-level arena index. A one-level index of 64 MiB granules covers the 48-bit user address space and is reserved once. Each entry is a page directory, one word per 8 KiB page, and each directory entry a page record, one word per 8-byte granule; the word holds the address of the record of the box that starts there, or `noRecord`. Lookups take no lock; only the making of a directory or page record takes a compare-exchange. Its root hangs off one word of the page heap's record. A run given back to the page heap clears its pages' records, and a box grown in place updates its record's size.
+- **The predicate** is `sanitizerRecordOf(address)`: the record of the box that starts at address, or `noRecord`. The heap's alloc doors are its only writers, so "has a record" is "is a box". Nothing a `keep`, `pageAlloc`, frame buffer or system mapping made has a record, so none of it is ever quarantined.
+- **The box record** holds the box's state (`live`, `quarantined` or `released`), its kind, its type, the bytes asked for, the stack that allocated it, the stack that freed it, and its quarantine link. A free takes `live` to `quarantined` by compare-exchange; a failure is the report.
+- **The stack depot** interns each stack once, as ASan's `StackDepot` does: up to 16 return addresses by the frame walk the heap profile uses, in a chained hash table read without a lock and written under one, hashed as Go's `stkbucket` hashes. A record holds one word per stack.
+- **The quarantine** is a FIFO per heap, with no lock, linked through the records. A freed box is poisoned (`0x3F` over its capacity) and appended; while a heap's quarantined bytes pass the cap, the oldest leaves, its poison is checked whole, and its memory is given again. The cap is 16 MiB per heap, and `MAXON_SANITIZE=quarantine=<bytes>` sets it (0 to 2^40); 0 releases each box at once, its record saying `released` until the slot is given again. A box larger than the cap is released at once after its check. Both free doors quarantine. The door counts the free when the box enters the quarantine, so `HeapStats` reads a plain build's figures; leaving counts nothing.
+- **The count doors.** Under the switch the routines call `rt.sanitizeShare` and `rt.sanitizeRelease` in place of the inline count step; the door reads the record, reports, then makes the atomic step itself.
+- **The reports** end the program with exit code 66 and name the runtime door that found them (`rt.free`, `rt.share`, `rt.release`). The kinds are `double free` (a free or a release of a box already freed), `use after free` (a share or release of a freed box, and a write into a freed box found when the quarantine drains or at the end), `reference count` (a release of a live box whose count is 0, and a box freed while its owners hold it, the box's count of owners not 0 at a free) and `ownership` (a free or hold of a heap address no allocation gave). Each has a `freed at:` and an `allocated at:` section of return addresses, each header ending `(diag_base=0x<code start>)`, that `maxon debug --symbolize` names. The detail names the box by its type name where it has one, else its kind word.
+- **The leak report** names each box still live at the end of the program by type and allocation site, in groups ordered by bytes, then count, then label, so the report is the same at every run. A run that expects the leak exit (`// expect-exit: 99`) passes a sanitized run on a leak report and on nothing else.
+- **The free log**, `MAXON_SANITIZE=frees=1`, writes `sanitizer free: <type or kind>` to standard error at each free of a counted box, and `sanitizer free: String "<text>"` for a String's bytes. It replaces `interp --frees`, and `// expect-free:` is judged on the native log of the program's sanitized run.
+- **Typed allocations.** A sanitized build allocates through `rt.allocTyped` with the box's kind and its type's name datum, the shared data word whose address already names a type for casts and interface tables; under the switch it holds the type's text. A runtime-made box carries its door's kind (a String's room is `string`). `Alloc` carries a `Type` operand in every build, and a plain build ignores it.
+- **`MAXON_SANITIZE`** is read before `main` by a sanitized program alone. It takes `name=value` pairs apart by commas, as `GODEBUG` does: `frees` (`0` or `1`) and `quarantine` (bytes). An unknown name or a bad value exits 1 naming it.
+- **A plain build is byte for byte the plain build on a runtime with no sanitizer.** The heap and pages records keep their layout, the sanitizer's words sit past it and only a sanitized build sizes the record with them, and the hooks are empty functions that a plain build copies into its callers as nothing. Pinned by `sanitize_heap.maxtest`'s "a build without --sanitize is byte for byte the build on a runtime with no sanitizer".
 
 **Access.**
 
