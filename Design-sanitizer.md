@@ -1,7 +1,7 @@
 # One native sanitizer, `--sanitize`, checks the code that ships and replaces the interpreter
 
 STATUS: proof layer landed
-REV:    1
+REV:    2
 BASE:   fc5b7a556f1f
 
 The issue: [maxon-lang/maxon#424](https://github.com/maxon-lang/maxon/issues/424), the ruling "the sanitizer's design". It fills the run-time half of [maxon-lang/maxon#583](https://github.com/maxon-lang/maxon/issues/583), whose compile-time verifier stays its own issue. [maxon-lang/maxon#353](https://github.com/maxon-lang/maxon/issues/353) item 2 reads `test --sanitize`. `MAXON_SANITIZE` joins the single table of runtime variables of [maxon-lang/maxon#708](https://github.com/maxon-lang/maxon/issues/708).
@@ -37,11 +37,12 @@ The checks are made in two places, each the one place that already owns its deci
 
 **The IR pass, `opt/sanitize.maxon`.**
 
-- It is the last phase of the optimizer: after `copies`, before `carries` and `frameBoxes`. The optimizer never sees a check, so a sanitized build's verdict is about the code a plain build runs. Maxon instruments late, as LLVM's sanitizers do, because the defects hunted are the optimizer's own.
-- It runs only under the switch, on every function whose module is not of the runtime tier. One predicate on the module's tier decides that. The runtime tier is never instrumented.
-- The check sites are the interpreter's: every `ElemAddr`, `ElemLoad` and `LoadByte`, and every call with `ir.callRuntimeProven`.
-- Each proven entry's index operand and room kind live in one table, a column of `ir/runtime_entries.tsv` or of the `access=proven` builtin rows. The pass and the interpreter both read it.
-- The empty-slot check follows every `filled` read of a managed element or a String. It tests with the predicate lowering uses for an empty place, the one predicate, not a copy of it.
+- It is not part of the optimizer. Each module's optimized code, refine's output, is its **inline source**: what callers inline, its leaf digest and its checked state. The pass runs on a copy of that final code, taken after the inline source is, and then the backend-order tail runs on the copy (`carries.arrange`, then `layout.lay`), the one function refine also ends with. The copy is what the backend emits and what `--emit-ir` and `--verify-ir` read. A plain build makes no copy.
+- So the inline source and the checked state are never instrumented, and no optimizer, the module's own or a caller's, sees a check. Inlining decisions are a plain build's, and a sanitized build's verdict is about the code a plain build runs. Maxon instruments late, as Go and LLVM's sanitizers do, because the defects hunted are the optimizer's own.
+- It runs only under the switch. The tier predicate applies to the module being emitted: a runtime-tier module is never instrumented, and a runtime-tier function inlined into a program function is checked as part of its caller.
+- The check sites are a closed set over a `Buffer`, `StrBytes` or `Datum` data operand: `ElemAt`, `ElemAddrAt`, `ByteAt` and `WordAt`, and every `CallRuntime` still marked proven, checked by the requirements table. A word read is `WordAt`, never an add and a `LoadRaw`, so a `LoadRaw` is always the code's own raw read. An access with no such source is a compiler defect, and the pass panics on it.
+- One set of generated tables. Each proven entry's collection operand, index operand and requirement (`indexBelow`, `nonEmpty`, `room` with its width) are a column of `ir/runtime_entries.tsv`; `--verify-ir` refuses a proven call whose entry has none, and the pass panics on one. The access names and the report's detail texts are `access` and `detail` rows of `backend/abi.tsv`. The interpreter, the pass and the door all read them.
+- The empty-slot check follows every `ElemAt` whose `Filled` is set. It tests with the predicate lowering uses for an empty place, the one predicate, not a copy of it. CSE compares `Filled` like every other flag.
 - A failed test branches to a trap block, built by the mechanism that `expand` uses, so a passing test costs one compare and one branch.
 
 **The runtime hooks, `runtime/sanitize.maxon`.** They are settled through `ir.settledSwaps` exactly as `--poison-freed` is.
@@ -66,7 +67,7 @@ Without `--sanitize`, a build carries no code, branch or call of the sanitizer. 
 
 ## 7. The plants
 
-A compile option that only tests set, never the command line, applies an IR mutation after the optimizer and before the sanitize pass. A defect is planted in the IR or the runtime, never in source. Each plant's end-to-end test asserts four things:
+A compile option that only tests set, never the command line, mutates the lowered IR, at the point where the interpreter's copy is kept and before the optimizer, since the interpreter runs only lowered IR. A defect is planted in the IR or the runtime, never in source. A plant with the build cache panics. Each plant's end-to-end test asserts four things:
 
 - the plant is silent without `--sanitize`;
 - the sanitized build reports the right kind, with exit code 66;
@@ -151,3 +152,7 @@ That landing also removes `maxon interp`, `driver/interp.maxon` and the `keepsLo
 - FastTrack: Flanagan and Freund, 2009.
 
 Rust keeps Miri because native code erases provenance. Maxon's IR keeps ownership explicit, so nothing abstract is lost, and condition 3 of section 10 measures that claim rather than assuming it.
+
+## 13. Amendments
+
+2026-12-15, amended FACT (section 3; #424's ruling 2(a)): the pass is not the last phase of refine. Refine's output is the inline source, so a pass inside it would put checks in what callers inline and in the checked state, and its digests would differ from a plain build's. The pass runs on a copy of the final code after the inline source is taken, then `carries.arrange` and `layout.lay`; no optimizer, the module's own or a caller's, sees a check. The tier applies to the emitted module. The check sites are `ElemAt`, `ElemAddrAt`, `ByteAt`, `WordAt` and proven calls by the requirements table, with one set of generated tables. Plants are lowered-IR mutations (section 7).
