@@ -37,13 +37,18 @@ held, and what it left running ends with the program.
 An end at a program's exit names none of the trees of the program's own attached runs: they end with the program, and
 the exit's end waits for them within its bound (Linux `orphanExited`, macOS `roleAwaited`).
 
-- **Windows** (the floor is Windows 10): the child is created inside its run's jobs through
-  `PROC_THREAD_ATTRIBUTE_JOB_LIST`, so a suspended child has no window before it is assigned. The outer job is
-  kill-on-job-close and only the program holds its handle, so no child inherits it and the program's end closes it. A
-  finished run's job whose tree still runs is kept in a set the program owns, swept by the job's active-process count;
-  no job message is relied on. A detach is created suspended inside a kill-on-close guard given through the job list,
-  joins its pid-named job, is resumed, and only then is the guard's kill lifted: at no point is it outside a job that
-  would end it.
+- **Windows** (the floor is Windows 10): the program puts itself, once at its start, in a job of its own
+  (`KILL_ON_JOB_CLOSE | BREAKAWAY_OK`), whose one handle is non-inheritable and never closed. An attached child is
+  created `CREATE_SUSPENDED` with no job list, so it is inside the program's job; it then joins its run's outer and
+  inner jobs, is watched, and is resumed, so it runs only inside its run's jobs. The outer job is kill-on-job-close and
+  only the program holds its handle, so no child inherits it and the program's end closes it. A finished run's job
+  whose tree still runs is kept in a set the program owns, swept by the job's active-process count; no job message is
+  relied on. A guarded detach is created `CREATE_SUSPENDED | CREATE_BREAKAWAY_FROM_JOB`, joins its guard (a
+  kill-on-close job), then its pid-named job, is resumed, and only then is the guard's kill lifted. Its one instant in
+  no killing job is between its creation and its joining the guard, and it is suspended then. A refusal of any step
+  ends the child. `PROC_THREAD_ATTRIBUTE_JOB_LIST` is not used: `CreateProcessW` refuses it with
+  `ERROR_ACCESS_DENIED` for some packaged (MSIX) programs, which a creation inside the program's job starts without
+  trouble.
 - **Linux:** the run's reaper watches the program's pidfd. When it fires, the reaper ends the subtree through
   `endBelow`, the one routine that ends a tree, before it exits.
 - **macOS:** the anchor is started first and leads the group; the child joins it. A start pipe per run keeps the
@@ -51,6 +56,12 @@ the exit's end waits for them within its bound (Linux `orphanExited`, macOS `rol
   again, repeat" below, then exits.
 
 The cost of a run's start, measured with and without the change: unchanged on Windows and Linux, about +9% on macOS.
+
+## A kill of a process that has ended
+
+A kill of a process whose exit is under way, or that has ended, answers `notFound` (Go's `ErrProcessDone`), never an
+error of its own. On Windows the process's exiting flag says so, since `TerminateProcess` returns `ACCESS_DENIED` for a
+process in that state.
 
 ## Why macOS has no reach past its groups
 
