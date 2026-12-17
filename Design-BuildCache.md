@@ -1,7 +1,8 @@
 # Design: the build cache
 
-Status: T1 of maxon-lang/maxon#725 LANDED 0b5d26dc (lineages and a directory for each compiler identity, on the file-per-entry store). T2 (the
-segment store) and T3 (the 10 GiB bound, the segment trim and the per-identity report) build on this layout.
+Status: T1 of maxon-lang/maxon#725 LANDED 0b5d26dc (lineages and a directory for each compiler identity, on the file-per-entry store).
+T2 LANDED cfc7cc0f (the segment store: a `.seg` and its `.idx` per writing process, merged indexes, copy-forward, `maxon cache records`).
+T3 (the 10 GiB bound, the segment trim and the per-identity report) builds on the segment store.
 
 ## Why it grew
 
