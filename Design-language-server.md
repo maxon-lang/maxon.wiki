@@ -314,3 +314,20 @@ None. Rev 2 records the ruling on rev 1.
 - 2026-12-05, rev 4: the store does not use the exported-digest cutoff. Freshness is one key with a reach part, shared with `checkedKey`, and an order part, made from `CheckStart`'s inputs written whole. A re-check is one run, or two when the order finds a kept module's order part changed. The facts-only cutoff returns with #454.
 - 2026-12-10, rev 5: the one disk record (#537). The language server keeps one record of what it has read from the disk, and every disk read goes through it (section 3). Landing A, the record and the store's reads, is in effect at c881ca14. Landing B, placement and project-file rosters (#549), is in effect at 0e8550e6. Landing C, project-file inputs, is in effect at baf1aee2. The rev is complete.
 - 2026-12-14, rev 6: the session loop owns every wait (#550, section 3a). A request that needs a check parks on it and gets a deferred reply, which amends #520's "a request waits for" its check.
+- 2026-12-19, rev 7: when a project file runs again (#517, landed at 299f3eb7). This amends item 8 of section 3 and the session loop's order (section 3a):
+  - **A run follows the disk, never an open buffer.**
+  - **When a project file runs again:**
+    - At a run's end, the record holds the readings taken then.
+    - A text (`didOpen`, `didChange`) runs every project file that is unsettled, refused by the host, or moved.
+    - Every other prompt only compares with the record, and waits while a run is in progress.
+    - A run's end carries the files its chain ran (its lineage), so a chain of project files that write each other's inputs ends.
+    - Before a run's first program starts, the idle files' records are read too, since a move while no program runs is the outside's.
+    - A host refusal is retried at the next text only, not at `didChangeWatchedFiles`.
+    - Refused: a limit on the count of runs, and a diagnostic for a project file that writes its own input.
+  - **A runner ended from outside is the host's refusal, not a failure of the user's project.** This covers 0xC0000142 and 0xC000013A on Windows, and SIGKILL, SIGTERM, SIGHUP and SIGINT. It is judged in one place, `maxon-bin/target/exits.maxon`; a crash stays the project's.
+  - **A captured run gets a console of its own, with no window** (`spawnTraceable` takes the platform options). Refused: changing how every child is created.
+  - **Accepted limits**, documented in `docs/CLI_REFERENCE.md`:
+    - an edit the watcher alone reports, made while a chain's last program runs, shows at the next text;
+    - a project file whose program rewrites a declared input differently runs at every text;
+    - a program that never ends holds kept notices until the next text.
+  - **Open:** a failed run that declared no input leaves the server not knowing what it read. The answer planned is a declaration before the read (`Build.input(path)`), a language-library design of its own.
