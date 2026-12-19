@@ -137,6 +137,9 @@ what it runs by its host's exact end. The handshake is the same on every host.
   (abi.tsv's `treeEndBoundMs` plus an exit allowance), and then ends what is left of the child's tree. The wait guards
   against a misbehaving child only: no timer decides a correct child's outcome. An event that ends several children
   closes every pipe first and settles each against one shared deadline, so it waits one bound, not one per child.
+  At a deadline, a parent may ask the child for its dump before the order (the VS Code extension does: it waits a
+  moment for the dump, then gives the order; a cancel gives the order at once). The child's exit by the dump ends its
+  attached runs, as any exit does.
 - **The child** takes the end of its input as the order. Every command takes `--exit-on-stdin-eof`. `debug`, `lsp`,
   `mcp` and `dap` read their input as their own, so its end is their usual end, and they exit with their usual code.
   Every other command has one watch read its input, which then carries the order alone: no program the command runs
