@@ -1,6 +1,6 @@
 # Design: hashing
 
-STATUS: accepted. The seeded runtime, tiers, variables, harness seeding and SHA-256 digests are on main (c8112863d) under rulings 1–10; ruling 10a (the library cache in key order, the compiler's stable digests in SHA-256) is on main at 171582ef. Ruling 11 as amended by ruling 11a (2026-11-16) replaces the hash surface that commit ships. Its work is planned as #108, then #112 and #109 (never at the same time), then #79, then #110, with #107 after #109. None of it is started. Ruling 11.6a (2026-11-16): `HashSeed.random()` still ignores a pinned `MAXON_HASH_SEED` until #162 lands (in progress, ruling 11.6b).
+STATUS: accepted. The seeded runtime, tiers, variables, harness seeding and SHA-256 digests are on main (c8112863d) under rulings 1–10; ruling 10a (the library cache in key order, the compiler's stable digests in SHA-256) is on main at 171582ef, and in-process indexes under the seeded fold at 77970746. Ruling 11 as amended by ruling 11a (2026-11-16) replaces the hash surface that commit ships. Its work is planned as #108, then #112 and #109 (never at the same time), then #79, then #110, with #107 after #109. None of it is started. Ruling 11.6a (2026-11-16): `HashSeed.random()` still ignores a pinned `MAXON_HASH_SEED` until #162 lands (in progress, ruling 11.6b).
 
 The rulings are on [the design issue](https://github.com/maxon-lang/maxon/issues/78).
 
@@ -178,7 +178,7 @@ The derivation that supplies `equals`, `compare` and `hash` is one verdict per t
 
 ## Ruled out
 
-Insertion-ordered `Map` and `Set`; opt-in seeding; FNV-1a or djb2 under any spelling; a hash value in a file, a name or a protocol; a suite-wide seed pin; a process-wide table seed; a public function returning a table's seed or a key's hash.
+Insertion-ordered `Map` and `Set`; opt-in seeding; FNV-1a, djb2 or any other fixed-function hash, for an in-process index too (those hash under the process-seeded fold through one door, `table/seeded.maxon`; 2026-12-20); a hash value in a file, a name or a protocol; a suite-wide seed pin; a process-wide table seed; a public function returning a table's seed or a key's hash.
 
 Also ruled out (ruling 11a):
 
