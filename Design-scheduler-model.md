@@ -1,8 +1,8 @@
-STATUS: approved 2026-12-19, nothing landed. Issue: [#774](https://github.com/maxon-lang/maxon/issues/774), whose plan comment is the full ruling.
+STATUS: approved 2026-12-19; T1 landed at ddfe7855. Issue: [#774](https://github.com/maxon-lang/maxon/issues/774), whose plan comment is the full ruling.
 
 # The scheduler's model
 
-The interpreter's second mode, `maxon interp --model=x64-linux`, runs the runtime's real code: the scheduler, green threads, timers, the monitor, the event queue, the allocators and start-up. No runtime function is replaced or stubbed. They are lowered for `x64-linux` to the IR the native build lowers, and run on a model of the machine beneath. The `fuzz --scheduler` lane searches seeded schedules for scheduler defects. It lives in `maxon-bin/model/`, beside the interpreter, and shares its program loading, IR visitor, seeded generator, oracle set and fuzz judge. A shared part is moved where both can use it, never copied.
+The interpreter's second mode, `maxon interp --model=x64-linux`, runs the runtime's real code: the scheduler, green threads, timers, the monitor, the event queue, the allocators and start-up. No runtime function is replaced or stubbed. They are lowered for `x64-linux` to the IR the native build lowers, and run on a model of the machine beneath. The `fuzz --scheduler` lane searches seeded schedules for scheduler defects. It lives in `maxon-bin/model/`, beside the interpreter, and shares its compile, IR visitor, seeded generator, oracle set and fuzz judge. A shared part is moved where both can use it, never copied.
 
 ## One source of meaning
 
@@ -61,6 +61,18 @@ After the oracle lands (T3), a fix of a lost wakeup proves itself with a model h
 | T2 | threads, the stack switch, futex, epoll, the clock, signals and the search |
 | T3 | the oracles, harnesses and the lane in the gate and nightly; its proof is that each of four historic lost-wakeup fixes, planted back, is found within 2,000 seeds |
 | T4 | the raw-memory race detector; its first real finding is `schedNeedSpinningOffset`'s plain accesses |
+
+## Rulings made in T1
+
+- **What the model runs:** the lowered lists after the optimizer, the ones the emitter gets, never the interpreter's lists from before it.
+- **Functions and what is scheduled come from the linker.** The in-process link exposes its symbols, section sources, segments and scheduled set; there is no second reach computed over the IR.
+- **The loader maps the linked ELF's segments.** The interpreter's program is not shared with the model; the compile is.
+- **One source of meaning for routines:** the backend's routine vocabulary also records a stream of routine operations that the model executes. Each operation that instruction selection lowers to a call has one backend lowering function, used by both. Raw assembly outside the vocabulary (the entry stub, the stack wipe, the vector register store) is a model intrinsic that reads the emitter's named constants. Refused: interpreting machine code, and a hand-written meaning per shape.
+- **Model gaps in the corpus:** a `tests/runtime` program the model cannot run yet carries `// model-gap: <kind>`, where the kind is `signals`, `files`, `processes` or `residue` (a program that reads register or stack residue the model has no machine state for). A stale directive fails, and so does a gap without one. Such a program's output must be a prefix of its expectation, and all of it for `signals`.
+- **The start:** the Linux layout of the initial stack and auxiliary vector, a deterministic clock, and a fixed list of system calls in T1. `--model` takes only `x64-linux`.
+- **The model compiles its own x64-linux build** for the corpus, since a native build may come back from the build cache without lowered code.
+
+Later work named by T1: port the x64 and arm64 Linux entry stubs to the routine vocabulary, which retires the stub intrinsic; file and process system calls under the model.
 
 ## Deferred
 
