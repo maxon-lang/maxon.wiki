@@ -1,6 +1,6 @@
 # Design: hashing
 
-STATUS: accepted. The seeded runtime, tiers, variables, harness seeding and SHA-256 digests are on main (c8112863d) under rulings 1–10. Ruling 11 as amended by ruling 11a (2026-11-16) replaces the hash surface that commit ships. Its work is planned as #108, then #112 and #109 (never at the same time), then #79, then #110, with #107 after #109. None of it is started. Ruling 11.6a (2026-11-16): `HashSeed.random()` still ignores a pinned `MAXON_HASH_SEED` until #162 lands (in progress, ruling 11.6b).
+STATUS: accepted. The seeded runtime, tiers, variables, harness seeding and SHA-256 digests are on main (c8112863d) under rulings 1–10; ruling 10a (the library cache in key order, the compiler's stable digests in SHA-256) is on main at 171582ef. Ruling 11 as amended by ruling 11a (2026-11-16) replaces the hash surface that commit ships. Its work is planned as #108, then #112 and #109 (never at the same time), then #79, then #110, with #107 after #109. None of it is started. Ruling 11.6a (2026-11-16): `HashSeed.random()` still ignores a pinned `MAXON_HASH_SEED` until #162 lands (in progress, ruling 11.6b).
 
 The rulings are on [the design issue](https://github.com/maxon-lang/maxon/issues/78).
 
@@ -167,6 +167,12 @@ The other codes:
 The library cache's digest seed is an ordinary `HashSeed.random()`, stored beside its digests; the compiler has no pin logic of its own. Under a pinned `MAXON_HASH_SEED` a cold cache root's seed is the pin's n-th seed, the same on every run; unpinned it is fresh entropy. A root that holds a seed file uses it, pinned or not: the file is the root's only persistent pin. A root first written under a pin has a seed known to whoever knows the pin, so such a root is a test's or a measurement's (ruling 11.6a).
 
 Compiler output is byte-identical under every seed, both the executable and the debug file. Emitters walk registries in name order, never table order, and a `tests/cli` gate builds one program under two seeds and compares the output. Names that reach output (generic instance names, tuple and type-parameter tokens, the build-id) and `--shard` are truncated SHA-256. The library cache is compiler output too (ruling 10a): with one stored digest seed and one tier, every cache entry is byte-identical under every process seed. A table that reaches the cache is written in key order, and no walk that registers a first-wins entry, interns a name, numbers an id or fills a written array visits a table in table order: such a walk goes through one ordered-walk helper with the writers' ordering per key type, unless it iterates no table or its body touches only its own key's entry or folds by count, min or max; a mint's position counts as well as its recorded provenance (10a.3a). The measured cost is tens of allocations per warm compile. A `tests/` gate builds under two process seeds with one stored seed in two fresh roots and compares every pack kind byte for byte (#178, in progress).
+
+Rulings of ruling 10a's landing (#78, 2026-12-20):
+
+- The stable digest is truncated SHA-256 everywhere: cache keys, record names, segment checksums and the build id. A digest folded from the root's stored seed is refused, because the build id and the compiler-identity names cross roots and ruling 11 removes `KeyedHasher`.
+- The ordered-walk helper is `inKeyOrder()` / `inTableOrder()` on `table.StringMap` / `IntMap`, and the slot primitives are deleted. Sorting at each site and a source-text lint are refused.
+- The 10a.4 gate is the existing two-root cache test, comparing full record contents. A new build step and pinning the self-compile chain are refused.
 
 The derivation that supplies `equals`, `compare` and `hash` is one verdict per type. The operator, the method, the conformance, the table and the diagnostic read it, and none decides on its own.
 
