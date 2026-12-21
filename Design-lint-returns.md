@@ -240,3 +240,9 @@ Expected: `lint` prints the four findings in build's format on stderr and exits 
 - **2026-12-12, fact.** A module loaded from the cache runs nothing after its constants. Its instances (`instCache`, ast/types.maxon:2747) and closure FuncIDs (check/closures.maxon:276) are never created, and no map from a link name to a FuncID exists.
   - So the facts hold every function and type reference as a link name, through a per-module name table, with references by index into it.
   - One form serves lowered, restored, loaded, kept and shared modules. The join keys facts by link name, as the linker matches symbols.
+- **2026-12-21, ruling: the targets lint checks for a corpus case.**
+  - Lint and fix (`lint`, `fix`, `lint --fix`, `rewrite --owners`) of a program in a checkout's corpus (`tests/`) check every target but those its `// unsupported-targets:` names, as the corpus runner does. Elsewhere they check every target.
+  - One predicate, `corpusRunsOn`, serves `stageProgram`, `compilesCleanOn` and lint, so lint of a case agrees with `maxon corpus --target=<t>` of it on every host.
+  - Refused: a column of the gate's target table read by the compiler (the gate's hosts are not a property of the program), and dropping a target for every corpus case.
+  - A case is marked for a target only for a facility that target lacks: a call it cannot make (E3104); a test seam or platform API it does not have (E3004, E2004, E3011); a property of another target's code generation (running out of x64 registers, holding a vector). Any other failure there is a defect of the target.
+  - The gate's wasm part compiles corpus cases for wasm32-wasi, compile-only, as `compilesFor` does for foreign targets: the focused gate compiles the cases a change touches, and CI's wasm lane compiles the whole corpus.
