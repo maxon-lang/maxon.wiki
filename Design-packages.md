@@ -114,7 +114,13 @@ What exists today, which the design builds on rather than replaces:
     Only the type's own package may declare one in its place; an extension in any other package that
     declares it is refused (E3006). An enum's or union's `fromName` and `fromRawValue` are supplied too,
     and are never declared in its place, in any package: a method, static `let` or field of that name is
-    refused where it is declared (E3006). One table of supplied members answers every door: a call on the
+    refused where it is declared (E3006). A case may not take the name of something the compiler reads
+    from the type itself, with or without a payload (E3006): `fromName`, `fromRawValue`, `allCaseNames` and
+    `allCases` for an enum or a union, and `unionCases` for a union only. `allCases` and `allCaseNames` are
+    refused as a method, static `let` or extension static `let` of an enum too, and `allCaseNames` of a
+    union. A static `let` or static function in a type's body may not have the name of one of the type's own
+    cases. A service message of such a name is refused where its message or request union is named, and the
+    service itself is legal. Cases named `clone`, `name`, `ordinal` and `rawValue` are legal. One table of supplied members answers every door: a call on the
     type, a method or extension method being added, and an interface requirement, which a supplied member
     meets only with the requirement's exact signature (else E3016). An interface extension's member is a
     default for every conformer, an enum or a union included: it is not published onto a conformer that
