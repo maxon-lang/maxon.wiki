@@ -144,7 +144,7 @@ The language server keeps one record of what it has read from the disk, and ever
   - **The order part:** what the order task hands the check of the module, and of every module it reaches, from the whole project:
     - the entry role (`entry` or `second`, depending on whose `main` comes first);
     - the debug-stream name ids, which are numbered across every module;
-    - the refusal the order's outcome carries (recovered, or failed before aliases: a syntax error in any module reaches every module's check as `failedBefore` and turns off the value-following passes).
+    - the refusal the order's outcome carries (recovered, or failed before aliases: whether the module is broken or reaches a broken one, which the order task alone decides: a syntax error, a duplicate declaration, or another error that the parse or resolve goes on past turns passes off only there, #457).
 
     One function writes `CheckStart`'s check inputs whole, so a project-wide input added later is covered.
 
@@ -154,7 +154,7 @@ The language server keeps one record of what it has read from the disk, and ever
   - The order task makes every project-level decision over every module, kept or compiled: the entry plan (a kept module's `main` counts), the name ids, the cycle check and the outcome's refusal. The store gives it each kept module's recorded task states.
   - If a kept module's order part differs from what it was checked under, the run ends at the order with nothing published, and is done once more with those modules, and every module that reaches them, added to the set.
 
-  This costs something, accepted until #454: an edit to a widely reached module re-checks all its namers, and a buffer flipping between parsing and not parsing re-checks the whole project.
+  This costs something, accepted until #454: an edit to a widely reached module re-checks all its namers. An edit that breaks a module or mends it costs the same as any other edit of that module, since no other module's order part changes (#457). A kept module keeps its findings, needless `try`s and discarded results included. The broken modules and those that reach them are checked but not lowered, and the audits of unused declarations, which judge the whole program, report nothing while any error stands.
 - **Diagnostics.** A fresh module is not re-run, and its kept diagnostics are merged with the new lists. The earliest-phase filter (`keepEarliestErrors`) is project-wide, so it is applied again over the merged lists. The server's diagnostics are exactly what `maxon check` prints for the same texts with the same options. There is one check path, with no single-buffer fast check beside it.
 - **`Compile` compiles a set of modules.** Today the frozen prefix is positional: in the driver (`slotOf` is `m - first`, with about 21 direct `first` comparisons in `graph.maxon`, `cache.maxon` and `tasks.maxon`) and in `ast` (`sealProject` in `ast/state.maxon`; `baseOf` with `baseTypes(firstSlot)` in `ast/project.maxon`). That becomes one notion: `Compile` holds its compiled set, "every module from `first` on" is one case of it, and every site goes through one predicate. The server has no second scheduler path.
 - **The scheduler entry.** A re-check enters through the same entry as `check`, with `keepsRunning`, and returns a frozen snapshot. A newer `didChange` supersedes a running check, and a result for a superseded version is dropped (gopls: immutable snapshots, overlays, stale results dropped).
