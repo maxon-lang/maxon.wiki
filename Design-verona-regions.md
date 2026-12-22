@@ -2008,7 +2008,7 @@ fixes one capability.
   `__sole_<T>` exit-96 walk are deleted. A green thread and its `async` coroutines are one strand and only a
   service start makes another (ruling 46), so with no service start a plain count is exact; the compiler
   asserts at the service-start door that the program was counted as spawning.
-- **E4014 (no type cycles) stays.**
+- **E4014 (no type cycles) stays.** Replaced by [#832](https://github.com/maxon-lang/maxon/issues/832): a type may contain itself whenever a value of it can exist.
 
 ### Coroutines and the capmodel holes H1–H3
 

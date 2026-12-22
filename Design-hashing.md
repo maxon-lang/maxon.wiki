@@ -14,7 +14,7 @@ The rulings are on [the design issue](https://github.com/maxon-lang/maxon/issues
 
 ## Equality and ordering
 
-The compiler supplies structural equality, ordering and hashing, as it supplies `clone`. One derivation produces a type's `equals`, `compare` and `hash` from one walk, so the operator, the method, the conformance and the table cannot disagree.
+The compiler supplies structural equality, ordering and hashing, as it supplies `clone`. One derivation produces a type's `equals`, `compare` and `hash` from one walk, so the operator, the method, the conformance and the table cannot disagree. For a type that contains itself ([#832](https://github.com/maxon-lang/maxon/issues/832)), the walk loops on the last part that leads back to the type, as freeing and `clone` do, so a list of any length takes constant stack.
 
 **Equality is supplied.** `a.equals(b)` and the `Equatable` conformance exist, with no declaration, for:
 
