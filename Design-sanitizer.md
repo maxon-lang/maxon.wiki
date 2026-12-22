@@ -91,7 +91,7 @@ The spec lane runs sanitized native code and no longer runs the interpreter.
 |---|---|---|
 | Proof | proven access out of range, read of an empty slot | landed |
 | Heap | per-box metadata, poison, quarantine, double free, reference-count underflow, freed-while-held, leaks | landed |
-| Access | each managed load and store against a page map, the box and its state | parked behind the parity work |
+| Access | each managed load and store against a page map, the box and its state | reads of freed memory: [Design-sanitize-freed-reads](Design-sanitize-freed-reads) (#767); the rest parked behind the parity work |
 | Ownership | owner words, exclusivity, freeze marks | parked behind the parity work |
 | Concurrency | the domain rule, FastTrack, randomised scheduling, the backpressure oracles | parked behind the parity work |
 
@@ -116,7 +116,7 @@ Every box a heap gives in a sanitized build has a record kept outside it, in run
 
 **Access.**
 
-- Each managed load and store is checked against a page map, then the box, then its state.
+- Each managed load and store is checked against a page map, then the box, then its state. A read of a freed box is found by its poison instead, and the page map is asked only on a match ([Design-sanitize-freed-reads](Design-sanitize-freed-reads)).
 - An address-taken slot lives in a sanitizer box.
 - Each structural change of an array moves its buffer, so a stale address is a `stale borrow`.
 - A null base is `use of a moved value` or `read of an empty slot`.
