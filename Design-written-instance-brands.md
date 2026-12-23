@@ -108,4 +108,8 @@ Documents: `docs/LANGUAGE_REFERENCE.md`, `docs/SUBSET.md`, whose sentence that a
 
 ## 8. Amendments
 
-None.
+- 2026-12-23, a fact of section 4: a field writes a type or a default, never both, so no default can conflict with a written
+  type. The gap is the other half: a field with a default alone has no brand. It takes the brand of its default's value, as a
+  module-level `let` and a local do.
+- 2026-12-23, `qualifyForeign` is shown: a handle over an instance nested 26 deep in both arguments is refused after 7.0 s, and
+  after 1.8 s at depth 24.
