@@ -1,6 +1,6 @@
 # `maxon lsp` returns on the rewritten compiler, with the checked-state cache it needs (#405)
 
-STATUS: APPROVED 2026-12-05
+STATUS: APPROVED 2026-12-05; questions over the whole program (callers, callees, implementations, symbols): LANDED 3c267f89 (2026-12-23). They read a second snapshot, taken with the tests, which is dropped ten minutes after the last question
 REV:    5
 BASE:   8f5de8afdf (rebased from 77759e7350), 2026-12-05
 
