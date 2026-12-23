@@ -102,6 +102,8 @@ through `wsl.exe` never runs as Relay's direct child: it runs under a launcher o
   reaper's start code, reaps every other child by id, then reaps the program and exits with its status: an exit code
   unchanged, a death by signal re-raised on itself (default action, no core), an exec failure 127 for ENOENT and 126
   otherwise, naming the path. Catchable signals it receives are forwarded to the program; it exits only after it.
+  WSL hands a death by SIGPIPE on as the ordinary exit code 13, so the launcher reports the signal apart, in a frame of
+  its own, before it re-raises: a reader tells exit 13, exit 141 and an end by signal 13 from each other (820bf05a).
 - The marker byte is made inside the distribution (`exec <exe> "$(printf '\001maxon-launch')" <exe> <args>`), never
   passed through `wsl.exe`'s command line. One builder in the library (`Wsl.maxonProgram`) spells it, and every caller
   starts a Maxon program under WSL through it; `Wsl.distributionProgram` starts the distribution's own programs, which
