@@ -1,6 +1,6 @@
 # A panic prints its calls
 
-**STATUS: APPROVED** (maxon-lang/maxon#915). The naming of the calls is linked into every program.
+**STATUS: LANDED 5142413b** (2026-12-23, maxon-lang/maxon#915; the offsets at ba4dad50, the terminal of a program that `run` or `execute` starts at 07287796).
 
 A program that ends by a panic, a fault or a fatal error prints the calls that led there as offsets, with the build ID. When its `.mxdbg` sidecar is beside it, it names them too. The executable carries no names.
 
