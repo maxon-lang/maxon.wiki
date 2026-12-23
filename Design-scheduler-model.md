@@ -74,6 +74,60 @@ After the oracle lands (T3), a fix of a lost wakeup proves itself with a model h
 
 Later work named by T1: port the x64 and arm64 Linux entry stubs to the routine vocabulary, which retires the stub intrinsic; file and process system calls under the model.
 
+## Plan of T3 (approved 2026-12-23)
+
+The oracles judge by the scheduler's state, not by deadlines plus 1 ms as the table above words them: so worded, they would report healthy
+runs and miss some of the historic faults. The four names stay. A behaviour that starts twice fails its run as "output differs", by the
+harness's exact counts.
+
+The probe is one load-only function of the runtime, `schedOwed`. It is a root of the model's own link and is found by its symbol, so a
+shipped program does not hold it. A run's report counts how often the probe judged and how often it skipped, for each reason.
+
+**Where and when state is read:** in `Machine.allBlocked`, once no thread can run and no signal is about to be delivered, before the clock moves. The probe runs on a stack of its own; it moves no clock, step count or search draw. A store outside its stack, a system call or an atomic write in it fails the run. Cost: one call per such instant, estimated at a few thousand steps at most; measured first, with 5% of a run as the bound.
+
+**What is reported**
+- `readyOwed`, with nobody spinning and a processor idle: the global queue is not empty, or a processor in a call has a `runnext`. Also any idle processor with a non-empty ring or `runnext`.
+- `timerOwed`, with T the earliest timer of the *idle* processors, events pending and nobody spinning: every processor is idle and nobody holds the event-queue claim; or the claimant's until is later than T; or the claim covers T but no thread waits in epoll with a deadline.
+- `hang`: as today, and also where all is idle and empty with no timer, event waiter or call in flight while main runs.
+
+**Why no healthy state is reported:** a waker that has not acted yet is runnable, so the check does not run. Only a timed OS wait can still be on its way:
+
+| Window | How the oracle knows |
+|---|---|
+| futex wake, new thread, eventfd or timerfd ready | the target is runnable in the same step |
+| signal pending | delivered first, no probe |
+| spinner in its backoff | the spinning count is not 0 |
+| claimant between two clock reads | it is running; then its until is compared with T, no clock |
+| processor in a call; an unclaimed timer while a processor is busy | the monitor's by design, as in Go: not judged |
+| `goyield` or a global-queue share on a busy ring | wakes nobody by design: only `runnext` is judged |
+| semaphore wait of c36703a2 | with a deadline, an ordinary green timer; without, its release is a ready or a futex wake |
+| process-end wait of c36703a2 | an event waiter with no timer; the model has no processes, so it is a gap |
+| main returned, exit, dump, scheduler or timers lock held, debugger's hold, a test hold other than `testWatch` | skipped |
+
+Neither #687 nor #773 would be reported: the first had a claim that covered its timer, or a running thread; the second was no scheduler fault.
+
+**Not judged:** whether the monitor keeps its own 10 ms bound.
+
+**Possible real defect:** a sweep that moves a timer while the claim is held may leave the claimant late on today's runtime. If the 2,000 unplanted seeds show it, it is mended with T3, in `timersAdjust`.
+
+**Plants** (scratch tree, one at a time, each within 2,000 seeds, with a replay)
+
+| Fix | Harness in `tests/runtime/model/` | Oracle |
+|---|---|---|
+| 61436d82 | ready, then at once a blocking call | `readyOwed` |
+| d11dea65 | the same, with a yield | `readyOwed` |
+| ddd83910 | a heap of dead entries and one far timer | `timerOwed` |
+| 05c95210 | short sleeps with nothing else pending | `timerOwed` |
+
+ddd83910 is the likeliest to need work on its harness; the threshold is not raised.
+
+**Lane:** a directive `// model-harness: processors …, steps …, share …`, refused outside `tests/runtime`, replaces the table. Each seed draws one harness.
+
+**CI time** (estimates; a new harness is held to 2 s a run and measured before it lands)
+- Gate, 200 seeds: about 3 minutes per fuzz job, 4.5 at worst, about 12 runner-minutes per CI run.
+- Nightly, 20,000 seeds: a job of its own on x64-linux, about 105 minutes of the 135 allowed.
+- The focused gate runs the step for `runtime/`, `maxon-bin/model/`, the lane's own driver files and any harness.
+
 ## Deferred
 
 1. Per-thread store buffers.
