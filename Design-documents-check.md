@@ -1,6 +1,6 @@
 # The gate holds every program that a document shows, and the documents are true of the compiler
 
-STATUS: APPROVED 2026-12-23. `regions.md` is written anew, `emitted-code-roadmap.md` goes; the shift of two constants is #944; the claims of the home page wait for the maintainer.
+STATUS: LANDED 2026-12-23 (the check b6fc8680, the prose 17492de3). The shift of two constants is #944.
 REV: 1
 BASE: 53b4bdc9, tree clean, 2026-12-23
 
