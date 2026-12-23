@@ -1,6 +1,6 @@
 # E3162 is judged where an instance's code needs a type argument that nothing gave, and every service has its message union
 
-STATUS: AWAITING APPROVAL
+STATUS: APPROVED 2026-12-22, on two conditions: `check` and `build` give one verdict, for every target and however the program is split into modules; a service whose message union nobody names costs nothing in the executable
 REV:    1
 BASE:   b3b744486, tree clean, 2026-12-22
 
