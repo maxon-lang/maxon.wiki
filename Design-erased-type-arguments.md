@@ -1,6 +1,6 @@
 # E3162 is judged where an instance's code needs a type argument that nothing gave, and every service has its message union
 
-STATUS: APPROVED 2026-12-22, on two conditions: `check` and `build` give one verdict, for every target and however the program is split into modules; a service whose message union nobody names costs nothing in the executable
+STATUS: LANDED fe4b130f2465531031193d0250f01f27ad446c2c. Approved 2026-12-22, on two conditions: `check` and `build` give one verdict, for every target and however the program is split into modules; a service whose message union nobody names costs nothing in the executable
 REV:    1
 BASE:   b3b744486, tree clean, 2026-12-22
 
@@ -250,7 +250,32 @@ Must stay as they are: `tests/errors/a-bare-generic-static-that-calls-a-reader-o
 
 No wiki page mentions this, so none changes.
 
-## Not confirmed
+## Amendments made while it was implemented (2026-12-22)
+
+**The written instance means the same everywhere.** A case written after a typealias of an instance, whose payload mentions a type
+parameter, is of that instance inside the generic service's own code as outside it. A payload value of another instance, and a place
+that expects another instance's message, are `E3005` (`E3954` at a post). This replaces the last sentence of the amendment to Ruling 1:
+an instance that the place expects no longer wins.
+
+**An open place gives no instance.** A message of no instance says that nothing chose one, so it never overrides one that is written:
+
+- A place open at a type parameter that the payload mentions expects no instance. The case is typed as it is where nothing expects one.
+- An array element, a branch and an inferred argument then join, argument by argument (`joinOpen`), in any order.
+- A place whose type is settled (a variable, a field, an element pushed later) and is open takes no message of an instance, `E3005`: an open
+  message goes to every instance, so accepting one would be unsound. The fix is to give the place its instance where it is made,
+  `var m = BoolBox.Message.tick as BoolBox.Message`.
+
+Refused: the open place wins (it ignores what the author wrote, and depends on order); a variable typed by a later assignment (its type would
+depend on code after it).
+
+**A service's own member `Message` is a member of any kind,** a field too. Such a service has no message union unless one of its messages
+names a policy, where the member is `E3006`.
+
+**Known limits.** The join does not reach inside another literal or another generic's argument: of `[[put], [tick]]`, a list of tuples, or two
+`put`s of which only one has a typed payload, one order compiles and the other is refused (`E3005` or `E3162`). No unsound program is
+accepted.
+
+## Not confirmed when it was approved
 
 1. That an error found by several modules at one site is printed once. `requireFinite` relies on the same thing. Check it with a
    generic in `lib` that makes the erased message, reached from two modules.
