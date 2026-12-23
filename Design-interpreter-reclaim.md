@@ -1,5 +1,5 @@
 # The interpreter uses a freed object again, so a run's memory follows its live data
-STATUS: APPROVED 2026-12-23
+STATUS: LANDED d1509eed, 2026-12-23
 REV:    1
 BASE:   ef47477a, tree clean, 2026-12-23
 
@@ -93,4 +93,5 @@ ONE landing.
 
 ## 9. Amendments
 
-None.
+- Point 6: a race point alone does not keep a racer. Only a surviving history, a live thread or an unjoined loop does; otherwise one
+  racer would be kept for each coroutine that ever sent to a long-lived service.
