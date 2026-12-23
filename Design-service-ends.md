@@ -456,3 +456,8 @@ Tests that pin a cut-off service after `main` returned (about 25, survey) change
 - 10 on `discards` services: if `main` only waits, it deadlocks, since the first stop drops the other's message. The case has `main` stop both.
 
 **The conversion script, dry:** 2,414 declarations (tests 918, specs 1,496): 2,373 `drains`, 41 `discards`. 1,498 pairs of shutdown and wait are rewritten by it. By hand: about 360 shutdowns with no wait, 79 self stops, 37 handle stops, about 95 ambiguous lines, 89 declarations in .fix, .fixed and .fixture files, and programs inside strings. 26 pinned positions shift; 306 rewrites are in programs that expect an error. It parses by pattern and nothing it wrote was compiled.
+
+**Settled while building (2026-12-23)**
+- A posted message that a `discards` stop drops runs its `unrun` body when it was queued ahead of the end. Refused: never running it, and forbidding such a body.
+- A `discards` service with a replying message may be an interface handle where the error of the requirement already has `serviceStopped`, as `ReplyStopped` has. This amends "An interface handle" under "Each door". Refused: adding that case to every await through an interface.
+- An adoption first counts itself on the child, by an exchange that fails once the child has completed, and only then writes the parent: LANDED ce82942d.
