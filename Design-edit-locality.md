@@ -230,6 +230,8 @@ Rough size: 1,500-2,500 lines, high risk. It is warranted only if P's measured c
 
 ## 4. The defect: the store reports an E3005 that a fresh check does not
 
+**Corrected 2026-12-23: this section names a wrong cause.** The E3005 is right, and the whole compile misses it. The one defect is that `publishHeadsOf` (check/extensions.maxon) records no conformance for an interface without associated types, so another module takes the clause for one that failed. It is fixed apart from this design. D4 below shows no wrong answer in any program known: K + C holds the cut by an assertion.
+
 Reproduced at 117d8a3:
 - the counting compiler is dig/bin/maxon-ke, which prints each failed task's errors.
 
