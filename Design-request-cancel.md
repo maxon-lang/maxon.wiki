@@ -1,6 +1,6 @@
 # requestCancel() is public: a program asks a promise to stop and still awaits its outcome
 
-STATUS: APPROVED 2026-12-23
+STATUS: LANDED 2d0ad28f, 2026-12-23
 REV:    1
 BASE:   56c95354, 2026-12-23
 Issue:  maxon-lang/maxon#788 (the feature and its name are the maintainer's decision)
@@ -106,3 +106,8 @@ ONE landing.
 ## 8. Open questions
 
 None.
+
+## 9. Amendments
+
+- A closure that borrows a promise's holder, called from a parallel loop, may read and request; pinned by
+  `tests/run/a-closure-that-borrows-a-holder-of-a-promise-may-ask-it-to-stop-from-a-parallel-loop`.
