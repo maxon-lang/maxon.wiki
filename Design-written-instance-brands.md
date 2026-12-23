@@ -1,6 +1,6 @@
 # A type written with arguments carries the brands of those arguments
 
-STATUS: APPROVED 2026-12-23
+STATUS: LANDED 297a8b0c
 REV: 1
 BASE: ffd3932b428269012d0fad97721f8198aea79d94, 2026-12-23
 
