@@ -1,6 +1,6 @@
 # The four sound ways to return a borrowed place are accepted (#923)
 
-STATUS: AWAITING APPROVAL
+STATUS: APPROVED 2026-12-23
 REV: 1
 BASE: 1c748624acac1aae90136dd7d511205a0df2f100, tree clean, 2026-12-23
 
@@ -80,3 +80,5 @@ ONE landing.
 None beyond the approval. It takes up what [Design-lent-match-bindings](Design-lent-match-bindings) set aside as "a task of its own".
 
 ## 9. Amendments
+
+- 2026-12-23, with the approval, three acceptance cases more: a store into a followed `var` that is no assignment in its own block (from a closure that captures it, through a `mutates` parameter, by a destructuring or a compound assignment) is in the table of its stores, or the `var` stands for itself; where each branch returns from another parameter the caller holds both; a branch that ends the function or the loop (`throw`, `break`) within a distributed return, and the temporaries of the condition are dropped on every path.
