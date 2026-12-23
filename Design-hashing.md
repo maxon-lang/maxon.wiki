@@ -10,7 +10,7 @@ The rulings are on [the design issue](https://github.com/maxon-lang/maxon/issues
 |------|----------|-------|
 | `Map` and `Set` keys | the type's `hash`, structural unless the type writes its own, under the table's own seed | inside one table, never observable |
 | A hash the program computes | `Hasher`, from a `HashSeed` (a fresh random one by default) | beside its seed, on one tier |
-| Anything that crosses a process, host or file, but the damage checksum of a cache record | SHA-256, truncated where short | anywhere |
+| Anything that crosses a process, host or file | SHA-256, truncated where short | anywhere |
 
 ## Equality and ordering
 
@@ -170,7 +170,7 @@ Compiler output is byte-identical under every seed, both the executable and the 
 
 Rulings of ruling 10a's landing (#78, 2026-12-20):
 
-- The stable digest is truncated SHA-256: cache keys, record names and the build id. **Amended 2026-12-23:** the checksum that only finds damage in a record of the build cache is the fold of the fastest hash tier of the machine, under a fixed seed, since a cache belongs to one machine. A record names the tier of its checksum, and one of a tier that the process does not run is a miss, never an error. A key and a name stay SHA-256, because two inputs that share one would give a build the wrong code in silence. A digest folded from the root's stored seed is refused, because the build id and the compiler-identity names cross roots and ruling 11 removes `KeyedHasher`.
+- The stable digest is truncated SHA-256 everywhere: cache keys, record names, segment checksums and the build id. The machine's fastest hash for the checksums was built and measured (#844, 2026-12-23): a cached rebuild gains 0.5%, within the noise, so it is not taken. A digest folded from the root's stored seed is refused, because the build id and the compiler-identity names cross roots and ruling 11 removes `KeyedHasher`.
 - The ordered-walk helper is `inKeyOrder()` / `inTableOrder()` on `table.StringMap` / `IntMap`, and the slot primitives are deleted. Sorting at each site and a source-text lint are refused.
 - The 10a.4 gate is the existing two-root cache test, comparing full record contents. A new build step and pinning the self-compile chain are refused.
 
