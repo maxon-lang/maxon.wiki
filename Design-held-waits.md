@@ -1,6 +1,6 @@
 # What runs while a service is held: E3221, E3957 and E3994
 
-STATUS: LANDED c8c6a87a (2026-12-18); an extension adds no held root (E3994): LANDED 873db471 (2026-12-17)
+STATUS: LANDED c8c6a87a (2026-12-18); an extension adds no held root (E3994): LANDED 873db471 (2026-12-17); one judgement for each root and kind: LANDED 023d8056 (2026-12-23)
 
 The issue is [maxon-lang/maxon#749](https://github.com/maxon-lang/maxon/issues/749), and the rulings are in its comments. The soundness testing that checks this rule against the interpreter's held-wait oracle is [#747](https://github.com/maxon-lang/maxon/issues/747).
 
@@ -26,7 +26,7 @@ A generic is judged at each instance (its origin plus its type arguments), never
 
 ## Two results of one walk
 
-E3221 is the first wait on another party that a root reaches. E3957 is every unpoliced send that a posted handler reaches. A policed send waits on no other party, so it adds no edge: its `admit` is held at its own conformance.
+E3221 is the first wait on another party that a root reaches. E3957 is one error for each root and kind of unpoliced send that a posted handler reaches. A policed send waits on no other party, so it adds no edge: its `admit` is held at its own conformance.
 
 ## Refused
 
