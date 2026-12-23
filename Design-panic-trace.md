@@ -51,6 +51,8 @@ The innermost 50 calls, `...N left out...`, then the outermost 50, as Go does: t
 - The fatal door calls the walk through its address, so that the cipher routines that wipe the stack below them do not grow.
 - **A leaf without a frame:** its caller is not in the chain. On a fault the runtime also prints the likely return address, marked `?` (x30 on arm64; on x64 the first code address in the few words at the stack pointer). Naming drops it where the sidecar says that the function had made its frame. What is left: an x64 leaf that saved a register which holds a code address may show a wrong caller.
 - **Inlined calls** share one offset, and the names show each on its own line.
+- **Drop and copy routines that the compiler makes** end in a jump to the next one, which holds a long chain of drops to one frame, so an earlier one leaves no entry. Every function of the program is there.
+- **One gate** lets the ending in once: a second failure inside it, a panic or a fault, and a SIGQUIT that comes meanwhile, do not enter it again.
 
 ## 5. Names
 
@@ -61,7 +63,7 @@ The innermost 50 calls, `...N left out...`, then the outermost 50, as Go does: t
 - **Refused: mapping the file.** A file that is cut short or goes away would then fault.
 - **Failures.** Missing, unreadable, cut short or of another format version: the offsets alone, with no message. Of another build: one line that says so. The offsets are already written.
 - **A broken process heap on Windows.** Opening a file may use that heap, which is not Maxon's, and fault. The door then writes its last line and ends with 2.
-- **Time.** About 20 reads a frame. Naming stops after 2 seconds, or sooner where the grace of a test's deadline is shorter. One read that never returns cannot be interrupted.
+- **Time.** About 20 reads a frame. Naming stops after 2 seconds. One read that never returns cannot be interrupted.
 - **What is shown.** Calls of the runtime and those the compiler makes are hidden, unless nothing else would remain. `--symbolize` shows all.
 - **`maxon debug --symbolize`** takes the quoted text. It refuses a sidecar of another build with exit 1 and names both IDs.
 - **`execute`** writes a sidecar beside its temporary executable and deletes both.
