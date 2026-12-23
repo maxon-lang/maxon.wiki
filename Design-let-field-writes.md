@@ -1,5 +1,5 @@
 # The interpreter reports a change of a `let` field through any road
-STATUS: APPROVED 2026-12-23
+STATUS: LANDED 4c1af331, 2026-12-23
 REV:    1
 BASE:   369950d6, tree clean, 2026-12-23
 
