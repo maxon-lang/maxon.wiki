@@ -1,5 +1,5 @@
 # What a match binds may be returned as borrowed where its subject may be lent
-STATUS: APPROVED 2026-12-23
+STATUS: LANDED 5ce67c8b, 2026-12-23
 REV:    1
 BASE:   52b0ca5d06a3e71feeed364a0956221f773a6e78, tree clean, 2026-12-23
 
