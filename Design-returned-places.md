@@ -1,6 +1,6 @@
 # The four sound ways to return a borrowed place are accepted (#923)
 
-STATUS: APPROVED 2026-12-23
+STATUS: LANDED f0c27df3
 REV: 1
 BASE: 1c748624acac1aae90136dd7d511205a0df2f100, tree clean, 2026-12-23
 
@@ -82,3 +82,9 @@ None beyond the approval. It takes up what [Design-lent-match-bindings](Design-l
 ## 9. Amendments
 
 - 2026-12-23, with the approval, three acceptance cases more: a store into a followed `var` that is no assignment in its own block (from a closure that captures it, through a `mutates` parameter, by a destructuring or a compound assignment) is in the table of its stores, or the `var` stands for itself; where each branch returns from another parameter the caller holds both; a branch that ends the function or the loop (`throw`, `break`) within a distributed return, and the temporaries of the condition are dropped on every path.
+- 2026-12-23, facts found while it was built:
+  - A cursor stands for what it borrows unless the result is a place that it gives at its address (`lendsAtAddress`; "lent to be read" was too weak: a record that only borrows gives a scalar so), or may hold the cursor itself (`ast.placeLiesWithin`: a borrowed tuple or record that holds it beside what it lends).
+  - `ast.returnedForm` is the one decision of what a return distributes over. Each branch is converted to the declared result by itself, so the branches need no type in common. `return panic(..)` alone is accepted. A `try` with a fallback round a whole conditional or `match` is `E3926`: each branch takes its own `try`.
+  - An item of a borrowed tuple that is copied where it is read (a view), and an array lent as a view, were accepted and returned by the address of an ended frame. They are `E3926`, with a release note, until #934 gives such a result by its words.
+  - Release notes were owed after all: that one, and `E3944` for a `try` round a join of an int and a float range that cannot fail, since the join now keeps the bounds of both.
+  - A caller that advances a cursor which a borrowed tuple holds changes the result under it. No oracle sees it; the refusal alone is pinned.
