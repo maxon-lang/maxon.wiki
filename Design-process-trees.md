@@ -55,6 +55,8 @@ the exit's end waits for them within its bound (Linux `orphanExited`, macOS `rol
   anchor until the child has joined. On the program's end the anchor ends its group by the loop of "An end: kill, list
   again, repeat" below, then exits.
 
+**A replaced program file on macOS:** the anchor is this program's own image, started by its file id and never by a path. A program whose file was replaced or deleted therefore starts no attached run until it is started again, and the error says so. A helper process that would outlive an upgrade was refused by the maintainer: it would be a second process for every program that can start others.
+
 The cost of a run's start, measured with and without the change: unchanged on Windows and Linux, about +9% on macOS.
 
 ## A kill of a process that has ended

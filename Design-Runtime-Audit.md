@@ -385,6 +385,7 @@ Folded into P16. Moved there.
   - A closed event handle gives a fatal, not a hang.
 
 ### Part 16: Process start and identity
+**LANDED e0637b62** (the last of eleven commits; the items marked D (P16) in the table are done). What stays different from Go is in section 3.
 - **Where:**
   - `subprocess.maxon` `resolveProgram` POSIX 2096-2117 and Windows 1846-1901, and `createChild` 1240 (NULL lpApplicationName).
   - `commandline.maxon:84-90,111-156` **[v]**.
@@ -662,6 +663,10 @@ Add these rows:
 - `MAXON_HASH_SEED`/`TIER` only under `--hash-env`: a test feature, stricter than GODEBUG.
 - Timers' in-flight/cancelled marks in place of Go's isSending/seq: there are no channels.
 - Processors never destroyed: there is no procresize today (P20 changes this).
+
+Kept different by part 16:
+- Windows quotes an argument that holds a `"` and no space or tab, where Go's `appendEscapeArg` does not. A child that reads its line by the C runtime or `CommandLineToArgvW` gets the same argument, and for cmd.exe and batch files neither text is safe.
+- The status pipe of a Linux start is not moved above the child's descriptors, as Go moves it: 0 to 2 are always held (`reopenStandardFds`, before the scheduler), and no API closes them.
 
 Correct "Faithful":
 - The thread park, the green mutex (apart from P14) and the runnext backoff were re-read and agree.
