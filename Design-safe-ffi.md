@@ -40,7 +40,7 @@ The same file is the answer to whatever this design leaves out because C says it
 - WebAssembly refuses it by name (E3104).
 - **There is no in-process mode. That is a rule of the language:** Maxon is safe, and no option, clause or flag lets C into the program's process.
 - Libraries are dynamic or static. A static one is linked into the executable and runs in the worker all the same (7.1).
-- `maxon foreign` checks declarations against the library and its header, and writes them from a header (9.1).
+- `maxon safeffi` checks declarations against the library and its header, and writes them from a header (9.1).
 
 The isolation is of **memory and of the process's life, not of rights**. The worker runs as the same user, with the
 same files and network. It is no sandbox (section 8).
@@ -285,7 +285,7 @@ A lend is an address and a move is the value itself, which is what these words m
   runs in the worker, as cgo's two-result call does. `lib.lastError()` gives the last call's, with no round trip.
 - **Variadic functions** are refused. Apple's arm64 passes variadic arguments on the stack (backend/targets.tsv:94), so a
   `printf` declared as an ordinary function would be right on three targets and silently wrong on the fourth. That cannot be detected
-  from the declaration, so the documentation says it: call one from C of your own. `maxon foreign check` finds it from the header.
+  from the declaration, so the documentation says it: call one from C of your own. `maxon safeffi check` finds it from the header.
 
 ### 3.3 A pointer's owner
 
@@ -511,13 +511,13 @@ Restricting rights (seccomp, AppContainer, the macOS sandbox) could be a later c
 - **#350 (native plugins)** stays separate: it loads *Maxon* code in the process, whose safety the compiler proves.
 - **`SharedMemory` and `Process`:** the runtime's own section, start and wait code is used, not the public types. `SharedSegment` is named, and another process could take the name; the worker's section is unnamed and inherited.
 
-### 9.1 The tool for declarations: `maxon foreign`
+### 9.1 The tool for declarations: `maxon safeffi`
 
 A wrong declaration cannot harm the program, but it makes C crash or answer nonsense. The tool compares declarations with the library and its header, and writes them from a header. It is written in Maxon, reads files only, needs no C compiler and never runs the library.
 
 ```text
-maxon foreign check [<file|dir|target>] [--library=<file>]... [--header=<file.h>]... [--include=<dir>]... [--define=<name>[=<value>]]... [--target=<arch>-<os>] [--json]
-maxon foreign generate (<header.h>|--metadata=<file.winmd>) --library=<file> --type=<Name> --output=<file.maxon> [--only=<pattern>]... [--add=<pattern>]... [--tests] [--include=...] [--define=...] [--target=...]
+maxon safeffi check [<file|dir|target>] [--library=<file>]... [--header=<file.h>]... [--include=<dir>]... [--define=<name>[=<value>]]... [--target=<arch>-<os>] [--json]
+maxon safeffi generate (<header.h>|--metadata=<file.winmd>) --library=<file> --type=<Name> --output=<file.maxon> [--only=<pattern>]... [--add=<pattern>]... [--tests] [--include=...] [--define=...] [--target=...]
 ```
 
 Two words after one command is the form of `profile run` and `cache trim`. Both exit 1 when something is wrong.
@@ -530,7 +530,7 @@ Two words after one command is the form of `profile run` and `cache trim`. Both 
 
 **With a header:** number and types of parameters, the result, and the size and offsets of structs agree with it. A declaration agrees when it is **one valid reading** of the C type: `int *` may be `mutates CInt`, `sets CInt` or `mutates` an array. A `const` parameter declared `mutates`, a width, a sign or a missing field does not.
 
-**A build does not run the check of a dynamic library by itself**, even when the file is at hand. The result would depend on what happens to be on the machine and not on the program: the same source would build on one machine and fail on another, and mostly not when cross-compiling. `open` finds a missing function at run time, and a CI job runs `maxon foreign check --target=...` with the target's files. **A static library is always checked**, for every target, since the link must read it (7.1).
+**A build does not run the check of a dynamic library by itself**, even when the file is at hand. The result would depend on what happens to be on the machine and not on the program: the same source would build on one machine and fail on another, and mostly not when cross-compiling. `open` finds a missing function at run time, and a CI job runs `maxon safeffi check --target=...` with the target's files. **A static library is always checked**, for every target, since the link must read it (7.1).
 
 #### Generate
 
@@ -674,7 +674,7 @@ In order; each lands green alone. "Usable" is what a program can do after it.
 |---|---|---|---|---|
 | **T1** (#997) | **Scalars and texts, dynamic, on Windows.** `foreign type`, `foreign function`, `has library`; `open`, `close`, `lastError`; crash and exit as errors; the worker. Other targets refuse by name | `syntax/`, `check/`, `ir/`, `backend/` (host convention, stubs, `entry.maxon`), `runtime/startroles.maxon`, a new `runtime/foreign.maxon`, `stdlib/foreign/` | none | one large call into a DLL, the user's own included |
 | **T8** (#998) | **A Windows program with no console window.** Not FFI | `backend/pe.maxon`, `driver/`, `projectfile/`, `stdlib/system/build/` | none | |
-| **C1** | **`maxon foreign check`, names.** The command; the readers of names: PE, ELF and Mach-O exports, `.tbd`, the archive container and the symbols of its members; nearest names; the checked-in libraries. **It owns the new `maxon-bin/objects/`**, which S1 to S3 extend with sections and relocations | a new `maxon-bin/objects/`, `driver/`, `commandline/`, CLI documents | T1 | a wrong name found before the program runs |
+| **C1** | **`maxon safeffi check`, names.** The command; the readers of names: PE, ELF and Mach-O exports, `.tbd`, the archive container and the symbols of its members; nearest names; the checked-in libraries. **It owns the new `maxon-bin/objects/`**, which S1 to S3 extend with sections and relocations | a new `maxon-bin/objects/`, `driver/`, `commandline/`, CLI documents | T1 | a wrong name found before the program runs |
 | **S1** | **Static libraries on Windows.** Contents of COFF x64, the common model, selection and layout; the foreign part of the image, its removal before `main`, the worker's binding; constructors, unwind rows, support routines; the list of system names; the build's inputs. Thread-local storage refused by name | `objects/`, a new selection pass in `backend/`, `linker.maxon`, `pe.maxon`, `driver/cache.tsv`, the build record, the name rule in `check/`, `runtime/foreign.maxon` (start only) | C1 | the user's glue and a legacy `.lib` in one executable |
 | **T2** | **Linux and macOS, dynamic.** The dynamic section and the loader route; the macOS start; the pipe that ends an orphan | `elf.maxon`, `macho.maxon`, `entry_linux`, `entry_macos`, `runtime/linux*`, `runtime/macos*` | T1; not beside #612 | T1 on all native targets |
 | **T3** | **Records, arrays and pointers.** Section 3: layouts, structs by value on four conventions, `mutates`, `sets`, `consumes`, `foreign pointer`, `Option` | `check/`, `ir/`, the stub generator, `stdlib/foreign/` | T1; may run beside C1, S1, T2 | sqlite |
@@ -683,9 +683,9 @@ In order; each lands green alone. "Usable" is what a program can do after it.
 | **T4** | **Callbacks.** For one call and kept, nested, the rule of 4.1, fields and `uses`, the spin of a running callback | `check/`, stubs, `runtime/foreign.maxon` | T3 | a sort, a Win32 window |
 | **C2** | **The C reader, and `check --header`.** Preprocessor, declarations, layouts, the standard headers | a new `maxon-bin/cheader/`, `driver/` | C1, T3 | a wrong type found before the program runs |
 | **T5** | **C's own threads, ends, and memory C keeps.** `serve`, requests from any thread, `setDeadline`, `ender`, `callbackEnded`, `protocolBroken`; blocks and `read` | `runtime/foreign.maxon`, `stdlib/foreign/` | T4 | libraries with threads |
-| **G1** | **`maxon foreign generate`** from a header, `--add`, `--tests` with the open tests and the complete ones without layouts, `missingFunctions()` | a new `maxon-bin/foreigngen/`, `driver/`, `stdlib/foreign/` | C2, T4 | bindings from a header |
-| **G2** | **Generate from Windows' metadata** | a new reader in `objects/`, `foreigngen/` | G1 | bindings of Windows' own functions |
-| **G3** | **Layouts from debug information**: PDB, `.debug$T`, DWARF; the layout tests, and `check` against them | new readers in `objects/`, `foreigngen/` | G1, S2, S3; beside G2 | |
+| **G1** | **`maxon safeffi generate`** from a header, `--add`, `--tests` with the open tests and the complete ones without layouts, `missingFunctions()` | a new `maxon-bin/safeffigen/`, `driver/`, `stdlib/foreign/` | C2, T4 | bindings from a header |
+| **G2** | **Generate from Windows' metadata** | a new reader in `objects/`, `safeffigen/` | G1 | bindings of Windows' own functions |
+| **G3** | **Layouts from debug information**: PDB, `.debug$T`, DWARF; the layout tests, and `check` against them | new readers in `objects/`, `safeffigen/` | G1, S2, S3; beside G2 | |
 | **S4** | **Thread-local storage and C++** in static libraries, on every native target | `objects/`, the three image writers | S2, S3 | C++ libraries |
 | **T7** | **The test cases of #995.** A window with a pixel buffer on Windows, Linux (X11) and macOS (AppKit, through a small Objective-C file), outside the library; the debugger's variable; figures in `docs/` | `examples/`, `debugger/`, documents | T2, T5, T8; S3 for macOS | |
 
@@ -711,7 +711,7 @@ No task but T4 lets the compiler accept a program that an approved design refuse
 5. **A program must allow each package that calls C.** This comes with #36.
 6. **Safe FFI is for legacy libraries, called for large pieces of work.** The cost of a call is accepted. Many small calls are made one by the user's own C.
 7. **A tool checks and generates declarations**, and writes tests beside them (9.1).
-8. **Its commands are `maxon foreign check` and `maxon foreign generate`.**
+8. **Its commands are `maxon safeffi check` and `maxon safeffi generate`.**
 9. **The generator marks only the places where a wrong guess would run and be wrong**, and prints a list of everything it assumed.
 
 ## 14. Verified, and assumed
