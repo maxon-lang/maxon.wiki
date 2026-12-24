@@ -341,6 +341,7 @@ Folded into P16. Moved there.
   - Ending 50 grandchildren: the waiter's CPU about 0.
 
 ### Part 14: The scheduler's wake protocol (part 2's follow-ups)
+**LANDED 98aa0314** ([[Design-scheduler-wakes-and-threads]]). The masks of idle processors are not copied: see section 3.
 - **Where:**
   - `sched.maxon:394-399, 594-625, 727-756, 956-995`: no `needspinning`, and `injectGreenList` has no trailing `wakeProc`.
   - `:696-699`: the first readied green thread is put at the tail.
@@ -364,6 +365,7 @@ Folded into P16. Moved there.
   - `MAXON_MAX_PROCS=1` starvation ordering.
 
 ### Part 15: Thread lifecycle
+**LANDED 98aa0314** ([[Design-scheduler-wakes-and-threads]]). A context is kept and taken again rather than freed: the list of threads is walked without a lock, and there is no collector.
 - **Where:**
   - `green.maxon:567,663-669`: a pinned thread returns to the pool after its green thread exits pinned.
   - `sched.maxon:1774-1796`: no thread limit and no template thread.
@@ -371,7 +373,7 @@ Folded into P16. Moved there.
 - **Go:**
   - `gdestroy` kills a still-locked M (`mexit`); `newm` goes through `templateThread` from a locked M.
   - `checkmcount` gives "thread exhaustion" at 10000 (`SetMaxThreads`).
-  - `os_windows.go semasleep`/`semawakeup` throw on failure; darwin throws on a pthread error.
+  - `os_windows.go semasleep`/`semawakeup` throw on failure. Darwin drops those results.
 - **Fix:**
   - A thread exit path (decrement machines, unlink, free the context); retire a pinned thread.
   - A template thread for creation from a pinned thread.
@@ -615,6 +617,12 @@ Folded into P16. Moved there.
 ---
 
 ## 3. JUSTIFIED differences, for Design-Runtime
+
+From parts 14 and 15 (98aa0314):
+- No `idlepMask`: it would save cost alone, and it is a shared line written at every idling.
+- The ask of a slice is posted to the processor, where Go asks `mp.curg` alone, since a green thread here can inherit the slice of the one before it.
+- `takeInHand` waits in laps for the system, often as the only party left.
+- The row on the inherited signal mask holds only for a creator that no green thread is or was pinned to; a pinned one's threads come from the template thread.
 
 The recorded rows still hold:
 - **Timer steal on every search.** The comment holds: `stealWork` has no timer step and `findRunnable` returns before it. The cost: every search reads every processor's two timer words, where Go reads only timerpMask on the last round. That could be tightened.

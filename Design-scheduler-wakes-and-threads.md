@@ -1,5 +1,5 @@
 # A thread ends with the green thread pinned to it, and a context names the green thread that runs
-STATUS: APPROVED 2026-12-24
+STATUS: LANDED 98aa0314
 REV:    1
 BASE:   5a9f61b867, tree clean, 2026-12-24 (read against Go 1.27.5; nothing built or run)
 
