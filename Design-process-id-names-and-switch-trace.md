@@ -1,6 +1,6 @@
 # One owner spells a process id in names, and a trace keeps its callers through a stack switch
 
-STATUS: APPROVED 2026-12-24
+STATUS: STAGE 1/4 LANDED 5a9f61b86755f398ba83ba33958bc4e8e0a165d2
 REV:    1
 BASE:   ff09453f3c, tree clean, 2026-12-24
 
@@ -68,8 +68,8 @@ writes the stack pointer, since the record holds what the walk needs, as in Go's
 
 ## 5. Obligations
 
-Generated files by `gate generate`; site pages by `sync-docs`; both architectures through one runtime source. No diagnostic and no
-release note: A1 and A2b add API, and B changes what a dump lists in a narrow window. B's commit gives the hello-world size change
+Generated files by `gate generate`; site pages by `sync-docs`; both architectures through one runtime source. No diagnostic. A1 owes a
+release note: a program's own `extension Process` with `idForName` or `idFromName` is `E3942`. B changes what a dump lists in a narrow window. B's commit gives the hello-world size change
 against the limits of [Design-panic-trace](Design-panic-trace).
 
 ## 6. Acceptance
@@ -95,4 +95,8 @@ waits for the renewed seed, which compiles maxon-bin (the seed wall).
 
 ## 9. Amendments
 
-None.
+- A1: a release note is owed (section 5), where the plan said none.
+- A1: a system does give an id that `idForName` refuses: `Process.list` answers 0 for macOS's kernel_task and for a missing parent.
+  No process of id 0 can be opened, and the reference says so.
+- B: a dump lists the writer's own green thread from its switch record only where the writer stands on its own thread stack. In
+  another signal's handler the record may be an old one.
