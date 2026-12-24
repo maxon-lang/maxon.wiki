@@ -1,7 +1,7 @@
 # A declaration's clauses stand on its line or below it, `has` names its policies, and `@` goes
 
-STATUS: APPROVED 2026-12-24
-REV: 1
+STATUS: LANDED e0bb3d21, 2026-12-24
+REV: 2
 BASE: 2c6bd17f, 2026-12-24
 Issue: maxon-lang/maxon#968 (its rules are decided and are not repeated here). Next step: maxon-lang/maxon#969.
 
@@ -67,6 +67,13 @@ end 'each'
 
 **Refused:** a clause as the first line of the body, told apart in the parser (two rules of the grammar for one meaning, and the formatter would change tokens). `#if bootstrap` for the compiler's own services (the arm of the seed holds `@`, which the formatter could not parse). Stop policies as words of the grammar (#969 would write every declaration again).
 
+**As built, beside the above:**
+
+- A `requires` or `has` line continues no header of an enum or a union and no `match` line that ends in its label, since a case may have those names. The clause of a function under an `#if` between header and body is refused.
+- `refuseStrayUnrun` did not move: the stop policies are resolved before any declaration is read. An operand that the program's own name hides is advised as `stdlib.Drain`, by a record of the resolver.
+- A test of the runtime names a policy as any program does: it is compiled with the library, reached only through the names it writes. The runtime's own source never looks a name up there.
+- A service in the library's `core` cannot name `Drain`, since `services` stands on `core`.
+
 ## 4. The conversion
 
 A script, one file, run on paths. It rewrites the tokens of headers in programs, in blocks of documents and in strings (with their escapes): the word after a service's name to `has stopPolicy`, `@policy` and `@workers` lines to clauses, `OverloadPolicy` to `BacklogPolicy`. It leaves alone what it has converted, so it runs again after each rebase. `maxon fmt` then chooses the lines, `corpus --update-positions` and `spec-test --update-errors` move the positions, and `sync-docs` writes the site's pages.
@@ -82,6 +89,8 @@ By hand: the tests that miss or misuse a word on purpose, code that builds a hea
 3. **After the seed is renewed from landing 2:** those are converted, and the old forms leave the grammar, in the commit of the pin.
 
 Between 2 and 3 main accepts both. The seed is the reason for the second boundary (3 cannot be compiled until a seed of 2 exists); the first is the wish for diffs that can be read.
+
+**As landed:** nine landings. The pin went ahead of the last one, and mends landed as they were found: 82557379, 0dee38b0, 3522a690, e69657fd, 210f186d, d5fb7965, a8badea3, c84c28f5, e0bb3d21.
 
 ## 6. Acceptance (each is red today: a syntax error)
 
