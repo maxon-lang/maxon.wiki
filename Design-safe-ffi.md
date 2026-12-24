@@ -681,7 +681,7 @@ In order; each lands green alone. "Usable" is what a program can do after it.
 | # | Task | Areas | After | Usable |
 |---|---|---|---|---|
 | **T1** (#997) | **Scalars and texts, dynamic, on Windows.** `foreign type`, `foreign function`, `has library`; `open`, `close`, `lastError`; crash and exit as errors; the worker. Other targets refuse by name | `syntax/`, `check/`, `ir/`, `backend/` (host convention, stubs, `entry.maxon`), `runtime/startroles.maxon`, a new `runtime/foreign.maxon`, `stdlib/foreign/` | none | one large call into a DLL, the user's own included |
-| **T8** (#998) | **A Windows program with no console window.** Not FFI | `backend/pe.maxon`, `driver/`, `projectfile/`, `stdlib/system/build/` | none | |
+| **T8** (#998) | **Not planned at present** (on the Backlog): a Windows program with no console window. Not FFI | `backend/pe.maxon`, `driver/`, `projectfile/`, `stdlib/system/build/` | none | |
 | **C1** | **`maxon safeffi check`, names.** The command; the readers of names: PE, ELF and Mach-O exports, `.tbd`, the archive container and the symbols of its members; nearest names; the checked-in libraries. **It owns the new `maxon-bin/objects/`**, which S1 to S3 extend with sections and relocations | a new `maxon-bin/objects/`, `driver/`, `commandline/`, CLI documents | T1 | a wrong name found before the program runs |
 | **S1** | **Static libraries on Windows.** Contents of COFF x64, the common model, selection and layout; the foreign part of the image, its removal before `main`, the worker's binding; constructors, unwind rows, support routines; the list of system names; the build's inputs. Thread-local storage refused by name | `objects/`, a new selection pass in `backend/`, `linker.maxon`, `pe.maxon`, `driver/cache.tsv`, the build record, the name rule in `check/`, `runtime/foreign.maxon` (start only) | C1 | the user's glue and a legacy `.lib` in one executable |
 | **T2** | **Linux and macOS, dynamic.** The dynamic section and the loader route; the macOS start; the pipe that ends an orphan | `elf.maxon`, `macho.maxon`, `entry_linux`, `entry_macos`, `runtime/linux*`, `runtime/macos*` | T1; not beside #612 | T1 on all native targets |
@@ -695,7 +695,7 @@ In order; each lands green alone. "Usable" is what a program can do after it.
 | **G2** | **Generate from Windows' metadata** | a new reader in `objects/`, `safeffigen/` | G1 | bindings of Windows' own functions |
 | **G3** | **Layouts from debug information**: PDB, `.debug$T`, DWARF; the layout tests, and `check` against them | new readers in `objects/`, `safeffigen/` | G1, S2, S3; beside G2 | |
 | **S4** | **Thread-local storage and C++** in static libraries, on every native target | `objects/`, the three image writers | S2, S3 | C++ libraries |
-| **T7** | **The test cases of #995.** A window with a pixel buffer on Windows, Linux (X11) and macOS (AppKit, through a small Objective-C file), outside the library; the debugger's variable; figures in `docs/` | `examples/`, `debugger/`, documents | T2, T5, T8; S3 for macOS | |
+| **T7** | **The test cases of #995.** A window with a pixel buffer on Windows, Linux (X11) and macOS (AppKit, through a small Objective-C file), outside the library; the debugger's variable; figures in `docs/` | `examples/`, `debugger/`, documents | T2, T5; S3 for macOS | |
 
 T1 waits for nothing else. After it, C1 and S1 come before callbacks: the user's own C is a main use.
 
