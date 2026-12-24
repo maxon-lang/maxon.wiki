@@ -1,6 +1,6 @@
 # Safe FFI, part 1: call a C library from Windows, with numbers and texts
 
-**STATUS: AWAITING APPROVAL**
+**STATUS: APPROVED 2026-12-24**
 REV: 1
 BASE: 4a1175b1, 2026-12-24
 
@@ -74,7 +74,7 @@ One landing, with c before it if it is green alone.
 
 ## 8. Open questions
 
-`CBool`; an error for a result out of range; which exit codes are a crash; which C runtime; the commit before a read; DLLs beside an absolute path; names that collide; Ctrl-C.
+None. The points raised are approved: `bool` crosses and there is no `CBool`; `outOfRange(function)`; `crashed` for 0xC0000000 to 0xCFFFFFFF, 0x80000001 to 0x80000004 and 0xE06D7363, in one table with the reason; `exit` and errno of `ucrtbase.dll`; the program commits a range before it reads it; the directory of an absolute path is searched; a C function named `open`, `close` or `lastError` is refused with the advice to wrap it; the entry branch is a compile option that leaves other programs' bytes and cache keys alone; the worker has a process group of its own.
 
 ## 9. Amendments
 
