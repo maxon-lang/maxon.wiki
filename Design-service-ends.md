@@ -335,7 +335,7 @@ The end of a service is decided at each stop, by a pair of names per door: owner
 | Two services ask each other to stop by handle | accepts | both end; a request waits for nothing |
 | Two services own each other | cannot be written (E3217) | none |
 | A child awaits its stopping parent | E3221 | none |
-| A child being stopped sends to its parent | accepts | the send never parks. A parent that is behind holds the child after its handler and lets it go as it catches up or closes (`docs/SUBSET.md`, "Backpressure", read); once closed, sends fail with `serviceStopped` |
+| A child being stopped sends to its parent | accepts | the send never parks, and a service that is ending is never slowed, so the parent's backlog does not hold the child; once the parent is closed, sends fail with `serviceStopped` |
 | A child holds a deferred reply that the stopper awaits first | accepts | deadlock report, if nothing else can run |
 | `await x.stopped()` and nobody stops `x` | accepts | the same report, naming `x` |
 | A handler loops, or waits for a socket or timer | accepts | no report: hangs until it ends |
@@ -461,3 +461,5 @@ Tests that pin a cut-off service after `main` returned (about 25, survey) change
 - A posted message that a `discards` stop drops runs its `unrun` body when it was queued ahead of the end. Refused: never running it, and forbidding such a body.
 - A `discards` service with a replying message may be an interface handle where the error of the requirement already has `serviceStopped`, as `ReplyStopped` has. This amends "An interface handle" under "Each door". Refused: adding that case to every await through an interface.
 - An adoption first counts itself on the child, by an exchange that fails once the child has completed, and only then writes the parent: LANDED ce82942d.
+- A service asked to stop is let go by whatever slowed it, and nothing slows it again: `drains`, `discards`, unrun bodies of every kind and `finish`. Its end waits only for its own work and the services it stopped as their owner. What it sends arrives in order, once each. This changes the row of "Deadlocks" on a child that sends to its parent. Refused: E3957 or a new code on an unrun body that sends, since `@policy Keep` passes it and holds the end just the same: LANDED a9fdb833.
+- `InterruptWatch.cancel()` gives the signals that came and were never taken, so that a watch, and an alarm that is stopped, ends without losing one. Refused: a cancel that raises them again, which takes the choice from its caller: LANDED d24f0e68.
