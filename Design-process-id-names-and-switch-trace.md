@@ -1,6 +1,6 @@
 # One owner spells a process id in names, and a trace keeps its callers through a stack switch
 
-STATUS: STAGE 1/4 LANDED 5a9f61b86755f398ba83ba33958bc4e8e0a165d2
+STATUS: STAGE 3/4 LANDED 7be0ecc6696b78f6318ad223dd1df5f5953f98ff (A1 5a9f61b8, A2b fa32b098, B 7be0ecc6; A2a waits for a seed)
 REV:    1
 BASE:   ff09453f3c, tree clean, 2026-12-24
 
