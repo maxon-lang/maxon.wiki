@@ -1,5 +1,5 @@
 # A green thread waits on a semaphore of the runtime
-STATUS: APPROVED 2026-12-23
+STATUS: LANDED c36703a2, 2026-12-23
 REV:    1
 BASE:   0c74c27, tree clean, 2026-12-23 (read against Go 1.27.5)
 
