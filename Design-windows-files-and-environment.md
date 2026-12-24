@@ -1,12 +1,12 @@
 # Files, the environment and directories behave as Go's `os` package has them
 
-**STATUS: AWAITING APPROVAL**
+**STATUS: APPROVED 2026-12-24**
 
 REV: 1. BASE: 375d7d9c42, tree clean, 2026-12-24. Issue: maxon-lang/maxon#990 (part 24 of [the runtime audit](Design-Runtime-Audit)).
 
 Each point was shown by a program beside the same program in Go 1.27.4 before it was planned, except where its section says otherwise.
 
-**Not built unless the approval says so: `GetTempPath2W` (section E, second half).** Its difference shows only for a process running as SYSTEM, so no program on a development machine or in the gate can show it.
+**Not built: `GetTempPath2W` (section E, second half).** Its difference shows only for a process running as SYSTEM, so no program on a development machine or in the gate can show it.
 
 ## A. Writing over a file: one door, OPEN_ALWAYS then truncate (Go's `syscall.Open`)
 
