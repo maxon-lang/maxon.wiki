@@ -428,7 +428,15 @@ end 'Prices'
 
 **How a source names it.** There is no syntax of its own. **The written name decides** which kind of library it is, and no static library is searched for:
 - A name that ends in `.lib` or `.a` is a static library, read at build time. Its path is relative to the source file that declares the type. A file that is not there is a compile error with the full path.
-- Any other name is a dynamic library. The worker gives it to the system's own loader as it is written, so it is found as any program of that system finds one: on Windows in the program's directory, the system's, the current one and `PATH`, in that order; on Linux and macOS as `dlopen` does. The worker has the current directory and the environment that the program has at `open`.
+- Any other name is a dynamic library. The worker gives it to the system's own loader as it is written, so it is found as any program of that system finds one. **The program's own directory is searched on every system**, so a library can ship beside the program. The worker has the current directory and the environment that the program has at `open`.
+
+| System | A plain name is looked for in, in this order | How |
+|---|---|---|
+| Windows | the program's directory, the system's directories, the current directory, `PATH` | `LoadLibraryExW` with no flags |
+| Linux | `LD_LIBRARY_PATH`, the program's directory, the loader's cache, the system's directories | `dlopen`; the image's dynamic section has the `DT_RUNPATH` `$ORIGIN` |
+| macOS | the program's directory, then what `dlopen` searches for a plain name (`DYLD_LIBRARY_PATH`, the current directory, the fallback directories) | `dlopen("@executable_path/<name>")`, and `dlopen(<name>)` only where that file does not exist |
+
+A name with a directory in it is a path, absolute or from the current directory, and nothing is searched. On macOS a library of the program's directory that exists and does not load is an error: the search does not go on to another copy.
 - An import library (`sqlite3.lib` beside `sqlite3.dll`) holds no code. It is refused, and the error names the DLL to write instead.
 - Names that differ by target stand under `#if os(...)` and `#if arch(...)`, as for dynamic ones.
 
@@ -713,7 +721,8 @@ No task but T4 lets the compiler accept a program that an approved design refuse
 7. **A tool checks and generates declarations**, and writes tests beside them (9.1).
 8. **Its commands are `maxon safeffi check` and `maxon safeffi generate`.**
 9. **The generator marks only the places where a wrong guess would run and be wrong**, and prints a list of everything it assumed.
-10. **A dynamic library is found the way the system finds it**, since that is what people expect.
+10. **A dynamic library is found the way the system finds it**, since that is what people expect, and in the program's own directory on every system.
+11. **WebAssembly gets components, not safe FFI**, as a later project of its own (maxon-lang/maxon#1002).
 
 ## 14. Verified, and assumed
 
@@ -727,6 +736,8 @@ is `mutates` the library, a named function and a closure as callbacks, a nested 
 
 **Verified for the tool**, with the released compiler 0.7.0: undeclared types are each reported as E3011 in one run; an undeclared value in a test is E2004; the other test file still runs when named.
 
+**Verified by running, for the search on Linux** (x64, glibc 2.31, C programs started through the loader as the worker is): a plain name is not found beside the program without a `DT_RUNPATH`; with `$ORIGIN` it is, by an absolute and by a relative path of the image; `LD_LIBRARY_PATH` comes before it; `./name` is taken from the current directory.
+
 **Read in the code:** every `file:line` above, and Go's linker as named in 7.1.
 
 **Assumed, not verified:**
@@ -736,5 +747,6 @@ is `mutates` the library, a named function and a closure as callbacks, a nested 
 - what the Windows metadata states for each parameter: known from its use by other languages' generators, not read in a file here. G2 starts by reading one. How C libraries in practice fall under the marks of 9.1 was not measured either;
 - the programs of section 2 use syntax that does not exist, so none was compiled; some names of the library may change. The model also showed that a method cannot today pass its `self` to a `mutates` parameter (E2013), so the supplied call must be made by the compiler and not written in the library;
 - arm64: the loader route on Linux, and everything on macOS (nothing was run there): `dlopen` from a program started again, AppKit on its main thread, library validation in a signed program;
+- the search on macOS, which is from Apple's archived manual of `dlopen` (T2 runs it first), and `$ORIGIN` under musl's loader;
 - a shared futex on Linux and a cross-process wait on macOS as cheap as an event on Windows. If macOS has no public one on the oldest version supported, a pipe wakes the sleeper and the spin hides it when hot;
 - the round trip in the real runtime, which T1 measures. T4 measures the 20 us spin of a callback, a starting figure and not a ruling.
