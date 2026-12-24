@@ -1,6 +1,6 @@
 # One owner spells a process id in names, and a trace keeps its callers through a stack switch
 
-STATUS: AWAITING APPROVAL
+STATUS: APPROVED 2026-12-24
 REV:    1
 BASE:   ff09453f3c, tree clean, 2026-12-24
 
