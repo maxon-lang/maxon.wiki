@@ -1,6 +1,6 @@
 # A source read again in one run is the one read first, or an error that names it
 
-STATUS: APPROVED 2026-12-24
+STATUS: LANDED 81b8c284
 REV:    1
 BASE:   ff09453f, tree clean, 2026-12-24
 
