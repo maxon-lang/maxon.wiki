@@ -1,6 +1,6 @@
 # Files, the environment and directories behave as Go's `os` package has them
 
-**STATUS: APPROVED 2026-12-24; all points landed in 18d6c995, the review's findings follow in the last landing**
+**STATUS: LANDED 7ab3b9b3** (2026-12-24; the points in 18d6c995, the review's findings in 7ab3b9b3)
 
 REV: 1. BASE: 375d7d9c42, tree clean, 2026-12-24. Issue: maxon-lang/maxon#990 (part 24 of [the runtime audit](Design-Runtime-Audit)).
 
