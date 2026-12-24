@@ -80,4 +80,4 @@ None. The points raised are approved: `bool` crosses and there is no `CBool`; `o
 
 ## 9. Amendments
 
-None.
+- 2026-12-24, the maintainer: a library is found the way Windows finds it. The worker calls `LoadLibraryExW` with the name as written and no flags, so the current directory and `PATH` are searched in Windows' order, and a relative path with a directory is legal. This replaces the search rule approved in section 8. The worker has the current directory and the environment that the program has at `open`.
