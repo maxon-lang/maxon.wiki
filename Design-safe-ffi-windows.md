@@ -41,24 +41,26 @@ A foreign function is a function entry whose body is the property "foreign", clo
 
 ## 4. What the pieces share
 
-**The section**, all words of 8 bytes, little endian:
+**The section**, words of 8 bytes, version 1, 1 GiB reserved:
 
-| Offset | Word | Written by |
-|---|---|---|
-| 0 | layout version | program |
-| 8 | kind of the message | both |
-| 16 | index of the function, or of the library while opening | program |
-| 24 | status of the reply | worker |
-| 32 | `GetLastError` | worker |
-| 40 | errno | worker |
-| 48 | result word | worker |
-| 56 | bytes of the returned text | worker |
-| 64 | count of argument words | program |
-| 72 | the argument words, then the texts that they lend, then the returned text | both |
+| Offset | Word |
+|---|---|
+| 0 | layout version |
+| 8 | kind: load 1, look up 2, call for a word 3, call for a text 4, close 5, reply 6 |
+| 16 | index of the function, or of the library |
+| 24 | status |
+| 32 | `GetLastError` |
+| 40 | errno |
+| 48 | result word; for a text only null (0) or not null |
+| 56 | bytes of the returned text |
+| 64 | count n of the arguments |
+| 72 | n argument words, then ceil(n/64) mask words that say which are lent texts, then a word with the request's end |
 
-A lent text is an offset in its argument word, with a bit in a mask word that follows the arguments; the worker turns it into an address. An address never crosses towards the program.
+The lent texts follow, each with its terminator, on a word. The returned text stands at the request's end, a place that the program takes from its own memory. No address crosses towards the program. Statuses: ok 0, nullText 1, notFound 2, tooLarge 3, holdsZero 4, crashed 5, exited 6, ended 7, notStarted 8. A malformed reply ends the worker, as crashed with 0xC000003E.
 
-**The stub:** a function of the internal convention that takes the address of the argument words, and gives the result word. It clears errno, calls, then saves `GetLastError` first and errno second. It extends a narrow result by the C type: signed, unsigned, `bool` by its low byte. On Win64 argument `i` below 4 is in the word or float register of position `i`, and the others are on the stack above the 32 bytes of shadow.
+**The stub:** a function of the internal convention that takes one word, the address of a record in the worker's own memory: the C function's address, errno's address, `GetLastError` and errno after the call, then the argument words with the lent texts as addresses. It gives the result word. It begins `push rbp; mov rbp, rsp` and keeps rbp through the call. The table of the stubs is code, one jump of 8 bytes for each function.
+
+**Unwinding:** the worker registers one unwind entry for the whole image (`RtlAddFunctionTable`), which describes that frame. Without it a fault in C ended the process with 0xC0000409.
 
 ## 5. Pieces
 
