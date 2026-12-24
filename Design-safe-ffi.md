@@ -388,7 +388,7 @@ closure for one call is checked as the caller's code, as `sortBy`'s is.
 
 | Target | Start | Loads with |
 |---|---|---|
-| x64-windows | `CreateProcess` of its own path, only named handles inherited (runtime/subprocess.maxon:58-63 has the list) | `LoadLibraryExW`, from the program's directory and System32, never the current directory |
+| x64-windows | `CreateProcess` of its own path, only named handles inherited (runtime/subprocess.maxon:58-63 has the list) | `LoadLibraryExW` with the name as written and no flags: Windows' standard search order, as for `LoadLibraryW` |
 | arm64-macos | `posix_spawn` of its own path | `dlopen` of libSystem, on the process's main thread |
 | x64-linux, arm64-linux | **its own image, through the system's loader**: `/lib64/ld-linux-x86-64.so.2 <image> <marker>`, else musl's | `dlopen` |
 | wasm32-wasi | refused, E3104 | |
@@ -426,9 +426,9 @@ end 'Prices'
 
 `total_of_file` makes the million small calls inside the worker (section 0). The three libraries are one unit: the glue calls the archive beside it, and both call the DLL.
 
-**How a source names it.** There is no syntax of its own. **The written name decides, and nothing is searched:**
+**How a source names it.** There is no syntax of its own. **The written name decides** which kind of library it is, and no static library is searched for:
 - A name that ends in `.lib` or `.a` is a static library, read at build time. Its path is relative to the source file that declares the type. A file that is not there is a compile error with the full path.
-- Any other name is a dynamic library, loaded by the worker.
+- Any other name is a dynamic library. The worker gives it to the system's own loader as it is written, so it is found as any program of that system finds one: on Windows in the program's directory, the system's, the current one and `PATH`, in that order; on Linux and macOS as `dlopen` does. The worker has the current directory and the environment that the program has at `open`.
 - An import library (`sqlite3.lib` beside `sqlite3.dll`) holds no code. It is refused, and the error names the DLL to write instead.
 - Names that differ by target stand under `#if os(...)` and `#if arch(...)`, as for dynamic ones.
 
@@ -713,6 +713,7 @@ No task but T4 lets the compiler accept a program that an approved design refuse
 7. **A tool checks and generates declarations**, and writes tests beside them (9.1).
 8. **Its commands are `maxon safeffi check` and `maxon safeffi generate`.**
 9. **The generator marks only the places where a wrong guess would run and be wrong**, and prints a list of everything it assumed.
+10. **A dynamic library is found the way the system finds it**, since that is what people expect.
 
 ## 14. Verified, and assumed
 
