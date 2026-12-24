@@ -1,6 +1,6 @@
 # The basis digest of a checked state digests, of the tree, only what a stage after the parse changed
 
-STATUS: APPROVED 2026-12-24. Section 4 lands first, by itself; the digest follows if a measured prototype takes away at least half of the cost.
+STATUS: NOT BUILT 2026-12-24, but for section 4 (d91d76c8). A prototype took away 16% of the SHA-256 in the stage, where half was asked: most of it is the digest of each state as it is read.
 REV:    1
 BASE:   02e8e804, tree clean, 2026-12-24
 
