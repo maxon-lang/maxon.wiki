@@ -1,13 +1,15 @@
 # A program writes its own stop policy, which says for each queued message whether it runs or is dropped
 
-STATUS: APPROVED 2026-12-24, but for the names of section 7
-REV: 1
+STATUS: LANDED 2026-12-24 at 6f74d02f; the names of section 7 were approved the same day
+REV: 2
 BASE: 8fa260f0, 2026-12-24
 Issue: maxon-lang/maxon#969. Builds on Design-declaration-clauses (3.6) and Design-service-ends (D1a).
 
 **The problem.** `type SavesOnly implements StopPolicy` compiles, and `service Store has stopPolicy SavesOnly` is refused (E3947): a clause takes the library's `Drain` or `Discard` alone. So a service cannot finish its saves and drop its progress updates. The two programs of section 8 are what has to compile and print what they say.
 
-**What approval is asked for:** the names of section 7. **Staging:** ONE landing, no renewal of the seed. Nothing here has been compiled yet: the facts are read from the source, and section 10 lists what is assumed.
+**Built differently from what this page says:** an implementation of `atStop` that leaves out `mutates` is refused (E3016). A field that holds the library's `Drain` or `Discard` is no stop policy (E3947): the clause names the type. A policy named as a type may be no service, enum or union and have no destructor (E3949), for `has backlogPolicy` too (90e0c87b).
+
+**What approval was asked for:** the names of section 7. **Staging:** ONE landing, no renewal of the seed. Nothing here has been compiled yet: the facts are read from the source, and section 10 lists what is assumed.
 
 
 Read: issue #969 (no comments), #968, #785 and its design page Design-service-ends (Decided, Part 2, Settled since),
