@@ -50,6 +50,7 @@ The innermost 50 calls, `...N left out...`, then the outermost 50, as Go does: t
 - Each frame record must be aligned, inside the stack and above the last. For the running stack the lower bound is the stack pointer, so that a bad frame pointer cannot reach pages that are not committed.
 - The fatal door calls the walk through its address, so that the cipher routines that wipe the stack below them do not grow.
 - **A leaf without a frame:** its caller is not in the chain. On a fault the runtime also prints the likely return address, marked `?` (x30 on arm64; on x64 the first code address in the few words at the stack pointer). Naming drops it where the sidecar says that the function had made its frame. What is left: an x64 leaf that saved a register which holds a code address may show a wrong caller.
+- **A stop inside the stack switch.** `rt.stackSwitch` loads the new stack's pointer before its frame pointer and, on arm64, before its return. Where the stopped pc is in the switch, by the trace facts, and the stack pointer equals the pointer of the record the thread's context names, the walk takes that record's frame pointer and the word at the stack pointer as the return. The debugger's walk applies the same rule from the sidecar's figures. In a dump, the writer's own green thread, where the writer stands on its own thread stack, is listed from its switch record, as Go's `tracebacksomeothers` lists the M's `curg`. A return to `rt.greenStart`'s first instruction is no call's and is listed as itself.
 - **Inlined calls** share one offset, and the names show each on its own line.
 - **Drop and copy routines that the compiler makes** end in a jump to the next one, which holds a long chain of drops to one frame, so an earlier one leaves no entry. Every function of the program is there.
 - **One gate** lets the ending in once: a second failure inside it, a panic or a fault, and a SIGQUIT that comes meanwhile, do not enter it again.
@@ -98,5 +99,6 @@ The limits, past which the design is looked at again: 2 KB (x64) and 2.5 KB (arm
 
 1. **One writer of traces, with offsets and the build ID.**
 2. **The program names its own calls.** The offsets of the format that the runtime reads are generated from the same table as the writer's.
+3. **#972: the stop inside the stack switch**, at 7be0ecc6.
 
 Standard error after a panic changes with the first, which owes a release note. `Fix:` compare the panic's first line only.
