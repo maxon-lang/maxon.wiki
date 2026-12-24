@@ -7,7 +7,7 @@ Issue: maxon-lang/maxon#785
 
 The first option of each choice, and both readings:
 
-- **D1a** `service Log drains` runs the messages still waiting; `service Log discards` drops them.
+- **D1a** A stop runs the messages still waiting, or drops them, as the service declares. **Its spelling, amended 2026-12-24:** `@stopPolicy Drain` or `@stopPolicy Discard` on the line above the service, types of the library's `services` module with the interface `StopPolicy` (maxon-lang/maxon#968). Below, `drains` and `discards` after the name are the spelling before that. A policy that a program writes itself, which decides for each message, is maxon-lang/maxon#969. `@policy` becomes `@backlogPolicy`, and `OverloadPolicy` becomes `BacklogPolicy`.
 - **D2a** A service that says neither is a compile error.
 - **D3a** `stop()` stops the service and returns once it has ended.
 - **D4a** A message that takes something that must be closed says in a second body, `unrun`, what happens when it is dropped.
