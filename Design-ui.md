@@ -171,13 +171,13 @@ masked blend, copy. SIMD is used inside those and nowhere else. The scalar versi
 **The GPU renderer** follows the ideas of Flutter's Impeller and none of its code: shaders compiled ahead, a small fixed set of
 pipelines built at the start, and a thin layer over D3D12 and Metal.
 
-**What the renderer asks of SIMD** is in [Design-simd](Design-simd), a draft: `u8` lanes that widen to `u16` and narrow back with
+**What the renderer asks of SIMD** is in [Design-simd](Design-simd): `u8` lanes that widen to `u16` and narrow back with
 saturation; `scaledBy`, which is `a * b / 255` to nearest and exact; byte shuffles; reads and writes of part of a vector; `f32` lanes; and one
 bounds proof for a row. 128 bits is enough to start.
 
 - **Its stages S1 to S5 are enough.** Pixels, masks and glyph coverage are kept as bytes, so the renderer reads no array of 16- or
   32-bit numbers (S7) and stores no vector (S6).
-- **Gradients need one thing its table does not list:** a way between `U32x4` and `I32x4`. Colours go from bytes to `U32x4` by widening and
+- **Gradients need a way between `U32x4` and `I32x4`,** which are its `asSigned` and `asUnsigned`. Colours go from bytes to `U32x4` by widening and
   back by narrowing, and only `I32x4` converts to and from `F32x4`.
 - The scalar row functions use the same rounding, or the two versions would differ.
 

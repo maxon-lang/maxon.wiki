@@ -83,6 +83,7 @@ end pays for it.
 | `shuffled(picks)` | `U8x16` | `paddusb`, then `pshufb` | `tbl` | `swizzle` |
 | `lanesEqual`, `lanesBelow`, `choose` | all | compare, then and/or | compare, `bsl` | compare, `bitselect` |
 | `+ - * /`, `squareRoot` | `F32x4` | direct | direct | direct |
+| `asSigned`, `asUnsigned` | `U32x4`, `I32x4` | no instruction | no instruction | no instruction |
 | `toFloats`, `toIntegers` | `I32x4`, `F32x4` | `cvtdq2ps`; `cvttps2dq` with a repair | `scvtf`, `fcvtzs` | `convert`, `trunc_sat` |
 
 - **`shuffled`: a pick of 16 or more gives 0,** as on arm64 and WebAssembly. x64 needs one instruction more, which goes away when
@@ -90,6 +91,8 @@ end pays for it.
 - **`narrowed` saturates from the full unsigned range.** x64 and WebAssembly read the wide lane as signed, so a lane of 32768
   or more would become 0. The `min` before it prevents that.
 - **`toIntegers` saturates, and NaN gives 0.**
+- **`asSigned` and `asUnsigned` keep the bits,** as a cast between `bits(64)` and a signed alias does. Colours go from bytes to
+  `F32x4` and back through them.
 - **A comparison gives a mask,** a type of its own for each lane width (`Mask8x16`, `Mask16x8`, `Mask32x4`), with `any()`, `all()` and
   `choose(a, other: b)`. `==` between two vectors is a `bool`: every lane is equal.
 - **`scaledBy` is `a * b / 255` to nearest,** for bytes. The library writes it with the operations above:
@@ -162,7 +165,7 @@ S5 and S6 can run beside S3 if they do not touch the same files at once. The lar
   access one byte past the end; every tail length from 0 to 16; `--sanitize` over all of them.
 - **S4.** The rest of section 3 for 8 and 16 bits, masks and `scaledBy`. Shown by: every operation on all pairs of bytes;
   `blendRow` against its scalar version; the time of a 4K frame in Maxon and in Rust, recorded in `docs/benchmarks.md`.
-- **S5.** `U32x4`, `I32x4` and `F32x4`. Shown by: NaN, infinities, both zeros and denormals through every operation, the same bits on
+- **S5.** `U32x4`, `I32x4` and `F32x4`, and the way between them. Shown by: a gradient from bytes to `F32x4` and back; NaN, infinities, both zeros and denormals through every operation, the same bits on
   every target except the payload of a NaN; conversions at the edges of the range.
 - **S6.** Fields, elements, payloads, closures and type arguments. `sizeof` is 16. Shown by: an array of `F32x4` that grows and is
   sorted; a record with a vector sent to a service; a `Map` whose values are vectors.
