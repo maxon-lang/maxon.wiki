@@ -160,3 +160,8 @@ None.
 - 2026-12-13: the runtime's own trampoline and the signal-frame walk, the stopper-written slot (question 221-c7, option
   A), the sampler symbol (ruling 221-c6-sampler, option A), the scheduler answer (ruling 221-c6-sched) and the codesign
   layout joined the landing.
+- 2026-12-25 (#991): a debug session makes one wait on every source it has, in place of repeated looks.
+  - On Windows it waits on its thread's debug object, tied to the completion port by a wait completion packet; there is no service and no second thread. `DebugPort.nextEvent` looks first and only then gives an arrival to park.
+  - Every pause that the host took is answered by `paused` or by `exited`, by one alone and never by a bound.
+  - A killed session's program ends with it, by the runtime's kill-on-close job (code 0) or by the close of its debug object (0xC0000354), whichever the system closes first. What the program detached is ended by the job alone. Both guards stay: with the system's kill off, a program let go would run on with the debugger's breakpoints in it.
+  - `maxon dap` sends output at once after a quiet time, then at most once in 10 ms or 64 KiB, and before any stop, exit or answer.

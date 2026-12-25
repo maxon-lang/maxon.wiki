@@ -557,6 +557,8 @@ Folded into P16. Moved there.
   - 1.1M root-file sinks exit 0.
 
 ### Part 26: Blocking waits in the tracer and debugger; once-loaded roots
+
+**LANDED 3e3aa58d** (#991, the last of nineteen landings; the items marked D (P26) in the table are done). Waits by a look that stay, none shown to cost: the 1 ms look of the Linux host at a detach, the profiler's `tracePause`, `Subprocess.statusBy`, `endedByDeadline`, and the retry sleeps in SharedMemory, Sampler and `foreign.maxon`.
 - **Where:**
   - `profile.maxon` `traceAwait` 296-315, `seizedLetGo` 966-978, `seizedCollectAll` 1007.
   - `Sampler.maxon` `awaitStop` 1294-1313 and `letGo` 1276.
