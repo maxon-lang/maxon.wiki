@@ -261,7 +261,7 @@ J3 (calls to JavaScript that a program declares) is not needed, nor are that pla
 
 ### 8. What a web framework builds on
 
-The framework is another feature with a plan of its own. It can run the same app in two more ways, and mix them with the app in the page:
+The framework is another feature, [#1054](https://github.com/maxon-lang/maxon/issues/1054), with a draft plan of its own, [Design-web-framework](Design-web-framework). It can run the same app in two more ways, and mix them with the app in the page:
 
 | Way | Where `update` runs | What goes over the network |
 |---|---|---|

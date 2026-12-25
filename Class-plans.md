@@ -59,4 +59,5 @@ A feature's stages are the sub-issues of its issue, which hold their state and w
 
 - [simd](Design-simd): Vectors of 128 bits that a program holds, computes with, and reads from its arrays ([#1023](https://github.com/maxon-lang/maxon/issues/1023))
 - [ui](Design-ui): [#1030](https://github.com/maxon-lang/maxon/issues/1030)
+- [web-framework](Design-web-framework): Requests answered with pages made from the flow and views of the UI ([#1054](https://github.com/maxon-lang/maxon/issues/1054)), draft
 - [wasm32-js](Design-wasm32-js): [#1024](https://github.com/maxon-lang/maxon/issues/1024)
