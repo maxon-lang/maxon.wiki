@@ -16,7 +16,9 @@ and a window size. A renderer written in Maxon draws it on the desktop, and the 
 - **Done when:** the calculator, a mail client and a document editor run in a browser and in real windows on Windows, macOS and
   Linux, from the same source, under a native-style and a Material design system, and their tests run with no window.
 - **Not the goal of this plan:** iOS and Android devices, which need compiler targets that do not exist (their design systems
-  are built and tested here all the same); a page rendered on a server or made for search engines; a visual editor; 3D.
+  are built and tested here all the same); a visual editor; 3D.
+- **A web framework is a feature of its own.** It answers requests with pages made from the same flow and views. This plan gives it
+  what section 8 lists, and builds no server, session or form handling.
 - **Between two designs that both satisfy a stage, take** the one that can be tested with no window, then the one that asks
   less of the operating system.
 
@@ -32,7 +34,8 @@ and a window size. A renderer written in Maxon draws it on the desktop, and the 
 | Software renderer? | Yes, a full product path and not only a fallback, so that an app runs where there is no working GPU. |
 | SIMD? | **It comes first.** This plan starts once SIMD is in the language, and the renderer uses it from the start. |
 | Testing? | Designed in from the first stage. |
-| What draws in a browser? | **DOM elements.** Maxon computes the layout and the look, and the browser paints real elements and text. Custom drawing uses a canvas. |
+| What draws in a browser? | **DOM elements.** Maxon decides the look and the rules of the layout, and the browser lays out and paints real elements and text. Custom drawing uses a canvas. |
+| Is a web framework part of this? | **No, it is a separate feature.** This plan is shaped so that one can be built on it. |
 | Which platform shows a real app first? | **The web** (U5), then Windows (U10). |
 | Does the web wait for services on WebAssembly (#824)? | **Yes.** There is one event mechanism from the start, and every app can do background work. |
 
@@ -89,10 +92,21 @@ names an item, such as a message in a mail client, needs a union with a payload.
 **A destination has a path,** and a path read back gives the destination or an error. In a browser that is the address, so links,
 bookmarks and the back button follow from the flow. On other systems it opens an app at a place.
 
+**An app can start at any destination,** from the path and its saved data alone. A reload does that, and so does a server that
+answers a request.
+
 ### 2. Design system
 
-`shell(flow, environment) → Shell` is a pure function. The environment holds the window's size, the input types, the text
-size, light or dark, reading direction, reduced motion, and `effects`: full or reduced.
+`shells(flow, environment) → Shells` is a pure function. **The result holds every width at once:** a list of arrangements, each with
+the width it starts at. The desktop picks one for its window. A page holds them all, and the browser picks, since whoever writes
+a page may not know the window.
+
+- **What only the viewer's machine knows is a condition in the result, not an input:** width, light or dark, reduced motion, touch or
+  pointer. A token has a value for light and one for dark.
+- **What is known beforehand is the environment:** the language and its reading direction, the text size an app chooses, and `effects`,
+  full or reduced.
+- **An arrangement places regions around the screen, and the screen is there once.** Two arrangements never hold two copies of it, so a
+  half-typed text has one home. Navigation that is not shown is hidden from screen readers too.
 
 | Four peers, `occasional` | Narrow | Wide |
 |---|---|---|
@@ -101,7 +115,7 @@ size, light or dark, reading direction, reduced motion, and `effects`: full or r
 | Windows | collapsed navigation pane | open navigation pane |
 | Web | menu button | sidebar |
 
-- **It reads the window's size and never the kind of device.** A tablet in split screen gets the narrow shell.
+- **It goes by the window's width and never the kind of device.** A tablet in split screen gets the narrow arrangement.
 - **The shell holds no state of the app.** Resizing replaces the shell, and a half-typed number stays.
 - **Each control of a shell says who realises it:** `drawn` or `system`. In this plan everything is `drawn`, apart from the parts
   the ruling gives to the system.
@@ -116,11 +130,26 @@ The model is Declare's, without its syntax: a value on screen is a standing expr
 
 - **A view is a function from state to a tree of nodes.** Events are values of the app's message union.
 - **One owner for each dimension.** A width comes from the node, from its parent's layout or from its content, and never two.
-- **Nodes have stable identities,** by position and by key in a list, so the runtime can compare two trees, keep focus and
+- **Nodes have stable identities,** by position and by key in a list. The same state gives the same ones in every process. So the runtime can compare two trees, keep focus and
   scroll position, and redraw only what changed.
-- **Layout asks a text measurer** for the size of a text in a style at a width. There are three: a fixed-width font for tests, the
-  browser, and Maxon's own text code. U4 fixes that interface, which is what lets the web come before Maxon's text code.
-- **Springs can be retargeted in flight.** Time is an input: the clock is passed in.
+- **Layout is a small closed set of rules, each with an exact meaning in CSS:** row, column, grid, wrap, layers; gap, padding,
+  alignment, growth, least and greatest size, aspect, scrolling. Where CSS already defines a rule, its meaning is the one taken. A
+  browser runs the rules itself, and Maxon's own layout runs them on the desktop and in tests. A rule that CSS cannot say is not added.
+- **A view does not read the window's size.** It may give a node another rule from a width on, as a design system does.
+- **Maxon's layout asks a text measurer** for the size of a text in a style at a width. There are two: a fixed-width font for tests, and
+  Maxon's own text code. A browser needs neither, which is what lets the web come before Maxon's text code.
+- **Where a program needs a size or a place, it asks for it,** as for a menu beside its button or the visible part of a long list. The answer
+  comes as an event, and on the desktop it is the same event.
+- **A link names a destination, and a button holds a message.** They are two kinds of node, so a page can move between screens with
+  no program running in it.
+- **Fields belong to a form,** which has a name for each field, its limits, and one message for when it is sent. The limits are data
+  that a browser can apply too, and `update` checks them in any case.
+- **An output sends back which node, and what happened to it, and never a message.** The program finds the message in the tree it
+  has. So messages need no form as text, and nobody can send one that the screen does not offer.
+- **An event never lands on another control.** The state may have moved on since the user saw the screen, so an event also carries the kind
+  and name of its node. Where the tree now has something else at that identity, the event is refused and the screen is sent again.
+- **Springs can be retargeted in flight.** Time is an input: the clock is passed in. They move position, scale and opacity of what is laid
+  out, so a page does not lay out again for each frame.
 - **Every control has a role and a name.** The accessibility tree comes from the same nodes, on every renderer.
 - **Recomputing less comes later.** At first the whole view runs again after each message. A view reads only the state lent to
   it, and the language has no mutable globals, so the compiler could find what each part depends on. Measure before doing so.
@@ -142,9 +171,15 @@ masked blend, copy. SIMD is used inside those and nowhere else. The scalar versi
 **The GPU renderer** follows the ideas of Flutter's Impeller and none of its code: shaders compiled ahead, a small fixed set of
 pipelines built at the start, and a thin layer over D3D12 and Metal.
 
-**What the renderer asks of SIMD:** `u8` lanes that widen to `u16` and narrow back with saturation; multiply and rounded shift
-on `u16`; byte shuffles; loads and stores of part of a vector; `f32` lanes; and one bounds proof for a row, not one for each
-vector. 128 bits is enough to start.
+**What the renderer asks of SIMD** is in [Design-simd](Design-simd), a draft: `u8` lanes that widen to `u16` and narrow back with
+saturation; `scaledBy`, which is `a * b / 255` to nearest and exact; byte shuffles; reads and writes of part of a vector; `f32` lanes; and one
+bounds proof for a row. 128 bits is enough to start.
+
+- **Its stages S1 to S5 are enough.** Pixels, masks and glyph coverage are kept as bytes, so the renderer reads no array of 16- or
+  32-bit numbers (S7) and stores no vector (S6).
+- **Gradients need one thing its table does not list:** a way between `U32x4` and `I32x4`. Colours go from bytes to `U32x4` by widening and
+  back by narrowing, and only `I32x4` converts to and from `F32x4`.
+- The scalar row functions use the same rounding, or the two versions would differ.
 
 ### 5. Text on the desktop
 
@@ -178,14 +213,15 @@ These are capabilities of the runtime tier. None is a feature that a program can
 
 It builds on the target `wasm32-js` of [Design-wasm32-js](Design-wasm32-js). Layers 1 to 3 are the same code.
 
-- **From tree to page.** Two trees of nodes are compared, and the difference is a list of patches: create, move, remove, set
-  text, set style, set role. One call hands the loader a whole list. JavaScript holds elements by number and no state of the app.
-- **Maxon decides position and look.** Elements are placed at the positions of Maxon's layout, with styles set one by one. There
-  is no style sheet that an author writes.
+- **From tree to page there are two pure functions,** which run on every target and need no browser: one writes a tree as HTML, and
+  one compares two trees and gives a list of patches (create, move, remove, set text, set look, set role).
+- **The loader applies patches and reports events, and does not know where they come from.** Here one call hands it a whole list from the
+  program in the page. It holds elements by identity and no state of the app. It can take over a page that was written as HTML.
+- **Maxon decides the look and the rules, and the browser lays out.** The library writes the style sheet from the closed sets of rules
+  and looks, with a media query for each width where something changes. No author writes one.
 - **Real elements.** A button is a `<button>`, a link an `<a href>`, a text field an `<input>`. So links, find in page, selection,
   autofill, input methods and screen readers work as on any page.
-- **The browser measures text,** with its own fonts, and nothing is downloaded. Each measurement leaves the program, so
-  results are kept by text, style and width.
+- **The browser measures text,** with its own fonts, and nothing is downloaded. The program never asks for the size of a text.
 - **Custom drawing** turns a display list into calls on a `<canvas>`. It does not need the software renderer.
 - **Text goes in as text and never as markup,** and a link takes only known schemes. A program cannot inject script by accident.
 
@@ -199,8 +235,8 @@ out of that position:
   look outside it is custom drawing, on a canvas. The set does not grow to imitate a drawing feature.
 - **The promise is the same layout rules, meaning and behaviour, and not the same pixels.** No test compares a page with the
   desktop pixel by pixel.
-- **Text is measured in batches.** Measuring through the page makes the browser lay it out, so a turn first asks for all the sizes it
-  lacks, then writes its patches, and never alternates.
+- **The browser does the layout.** Measuring text through the page was one of Flutter's costs, and it does not arise. Where a node asks for
+  its size, the loader reads all such sizes together, after the patches.
 - **It can be reversed.** If U6 shows that nodes and pages do not fit, the software renderer of U8 can draw to a canvas in the
   browser, and layers 1 to 3 do not change.
 
@@ -210,7 +246,7 @@ that plan. An app names no JavaScript, and the interface needs neither `foreign 
 **Events.** An event becomes a message, and the program is entered by `turn`, as that plan says. Two things follow from the
 program answering after the browser has moved on:
 
-- **What the browser must know at once is said beforehand.** The patch that creates an element says which events it takes and
+- **What the browser must know at once is said beforehand.** The patch or the HTML that creates an element says which events it takes and
   which of the browser's own reactions it stops.
 - **The browser owns the text being typed.** A field sends each change with a number, and an answer to an older number does not
   overwrite newer typing. Without this the caret jumps.
@@ -223,6 +259,33 @@ program answering after the browser has moved on:
 
 J3 (calls to JavaScript that a program declares) is not needed, nor are that plan's rulings 1 to 4.
 
+### 8. What a web framework builds on
+
+The framework is another feature with a plan of its own. It can run the same app in two more ways, and mix them with the app in the page:
+
+| Way | Where `update` runs | What goes over the network |
+|---|---|---|
+| **pages** | on the server, for one request | HTML, links and forms, with no JavaScript |
+| **live** | on the server, in a service for each open page | events up, patches down |
+| **app** (this plan) | in the browser | nothing of the interface |
+
+This plan keeps these promises to it. Each is a rule of a section above, and is needed here too:
+
+| Promise | Section | Stage |
+|---|---|---|
+| An app starts at any destination from its path and saved data | 1 | U3 |
+| A shell holds every width at once | 2 | U1 |
+| Layout and look are closed sets that become CSS | 3, 7 | U4 |
+| A link and a form are nodes of their own, and work without a program in the page | 3 | U4 |
+| Writing HTML and comparing trees are pure functions on every target | 7 | U4 |
+| Identities are the same in every process, and an event names a node and never a message | 3 | U4 |
+| The loader does not know where patches come from, and can take over a written page | 7 | U5 |
+
+- **Pages wait for U4 alone, and live needs the loader's part of U5 besides.** Neither runs WebAssembly, so neither waits for #824 by
+  itself. The framework's plan decides whether it takes the loader before the rest of U5.
+- **It stays out of this plan:** routes that are no destination, sessions, sign-in, protection against forged requests, caching, data
+  bases, what a page is for a search engine, and what becomes of a live page when its connection or its server ends.
+
 ## Testing
 
 **An app runs with no window, and takes time, input, fonts and window size as arguments. It never reads them from the
@@ -231,9 +294,10 @@ system.** Every stage keeps this.
 | Layer | How it is tested |
 |---|---|
 | Flow | a check of every app: each destination is reachable, each task can be left |
-| Design system | the shell as text, for each design system, width and input type |
+| Design system | the shells as text, for each design system, with every width in one snapshot |
 | Views | given a state: the layout, and the message that a press gives |
-| Web output | patches as text; patching a page gives the same page as building it anew, checked by random walks |
+| Layout | the same trees laid out by Maxon and by a headless Chrome, with the test font in both: every box equal within a pixel |
+| Web output | HTML and patches as text, with no browser; patching a page gives the same page as building it anew, checked by random walks |
 | Renderer | images compared. SIMD equals scalar bit for bit in integer blending. The GPU may differ by a stated tolerance |
 | The system | a few tests with a real window, and in a headless Chrome: input methods, clipboard, a change of DPI, a screen reader |
 
@@ -283,14 +347,25 @@ iOS: tabBar -> sidebar, pressed=true, display=7
 Android: drawer -> fixedDrawer, pressed=true, display=7
 ```
 
+A second prototype, run later, tried the promises of section 8 on the same calculator. `Node` has a `link` besides, which holds a destination,
+and `App` has `path(destination)`. It writes the view as HTML, takes a press by the identity of a node, and picks from a list of widths:
+
+```text
+<div><span>7 &lt;b&gt;</span><button name="press" value="n.1">7</button><a href="/scientific">Scientific</a></div>
+real=true forged=false
+390: drawer, 1024: fixedDrawer
+```
+
+The names in the block above are those of the first prototype. `navigation` becomes the list of arrangements of section 2 in U1.
+
 ## Stage order
 
 | Done | Stage | What it establishes | Waits on | Needs a ruling |
 |---|---|---|---|---|
-| [ ] | U1 | A flow and an environment give a shell, for iOS, Android, Windows and Material | SIMD | 1, 2, 3 |
-| [ ] | U2 | An app is driven with no window, by meaning and with its own clock | U1 | |
+| [ ] | U1 | A flow and an environment give the shells for every width, for iOS, Android, Windows and Material | SIMD | 1, 2, 3 |
+| [ ] | U2 | An app is driven with no window, by meaning and with its own clock | U1, #209 | |
 | [ ] | U3 | The vocabulary holds for a mail client and a document editor | U2 | |
-| [ ] | U4 | Views have layout, stable identities, focus and animation | U3 | |
+| [ ] | U4 | Views have layout, stable identities, focus, forms and animation, and can be written as HTML and patches | U3 | |
 | [ ] | U5 | The calculator runs in a browser | U4, J1, J2, #824 | 6 |
 | [ ] | U6 | The mail client is a proper web app: addresses, back button, links, typing, screen reader, background work | U5 | |
 | [ ] | U7 | The cost of blending is known, on one core and several | SIMD | |
@@ -312,18 +387,22 @@ Android: drawer -> fixedDrawer, pressed=true, display=7
 
 ## Stages
 
-- **U1.** Section 1 and 2 with the calculator. Shown by: a snapshot for each design system at three widths; a design system that
+- **U1.** Section 1 and 2 with the calculator. Shown by: a snapshot for each design system with all its widths; a design system that
   misses a relation refused by the compiler; an app that overrides one choice and keeps the rest.
 - **U2.** `TestApp`, the accessibility tree, the clock and the random walk. Shown by: typed digits that survive a resize under
   every design system; a design system broken on purpose, whose unreachable destination fails `goTo`; a failing walk replayed
   from its seed.
-- **U3.** The mail client has a list, a detail and composing as a task. The editor has many commands and several documents. **This
-  stage is a gate:** if either app needs a widget's name in its flow, the vocabulary is wrong and is changed here, before
+- **U3.** The mail client has a list, a detail and composing as a task. The editor has many commands and several documents. Both
+  start at any of their destinations from a path. **This stage is a gate:** if either app needs a widget's name in its flow, the vocabulary is wrong and is changed here, before
   anything is drawn.
-- **U4.** Section 3, with text measured by a fixed-width test font. Shown by: layouts as text; a list of 10,000 rows of which
+- **U4.** Section 3, with text measured by a fixed-width test font, and the two functions of section 7. Shown by: layouts as text; the same trees in a
+  headless Chrome, with every box equal within a pixel; hostile text that stays text in HTML; a form sent with no JavaScript, whose event finds
+  its message; an event refused where its node is gone, or where another
+  control has taken its place; 1,000 random steps of patches equal to writing the tree anew; a list of 10,000 rows of which
   one changes, with the count of nodes laid out again; a spring retargeted halfway; focus kept over a resize.
-- **U5.** Section 7 without addresses and text fields. Shown by: the calculator in Chrome, Firefox and Safari; its app tests
-  unchanged; navigation that changes as the browser window is resized; 1,000 random steps of patching equal to building anew.
+- **U5.** The rest of section 7, the loader first, without addresses and text fields. Shown by: the calculator in Chrome, Firefox and Safari; its app tests
+  unchanged; navigation that changes as the browser window is resized, with no turn of the program; the random steps of U4 applied by the loader; a page
+  written as HTML that the program takes over.
   Recorded in `docs/benchmarks.md`: the size of the files, and the time from a click to the changed text.
 - **U6.** Shown by: a reload and the back button that land on the same message; a link opened in a new tab; fast typing with an
   answer held back by the test, with no letter lost; Japanese typed through an input method; the app used with a screen reader
@@ -348,13 +427,14 @@ Each stage updates `docs/` in its commit. The public API is documented from U1 o
 ## Evidence
 
 **Run for this plan:** the prototype of "The shapes", about 200 lines, with the installed compiler, natively on x64-windows. It covers
-peers alone, two design systems and two destinations. It has no layout, no drawing and no clock.
+peers alone, two design systems and two destinations. It has no layout, no drawing and no clock. The second prototype, about 160 lines, on the
+same compiler, covers what its output shows and nothing of CSS, forms or patches.
 
 **Read:** the target table (`maxon-bin/backend/targets.tsv`), the runtime's calls of the system, the language reference, and
 summaries of the documentation of Declare and Impeller, and the draft of [Design-wasm32-js](Design-wasm32-js).
 
 **Assumed, not verified:** everything in section 6 beyond what its table says; that a Wayland client needs nothing outside its
-socket and shared memory; that one batch of patches for each turn, and one batch of measurements before it, are fast enough; the 16 ms; that running the whole view after each message is fast enough. Nothing was drawn.
+socket and shared memory; that one batch of patches for each turn is fast enough; that the layout rules can match a browser within a pixel; the 16 ms; that running the whole view after each message is fast enough. Nothing was drawn.
 
 ## Risks
 
@@ -363,6 +443,8 @@ socket and shared memory; that one batch of patches for each turn, and one batch
 - **Two outputs.** The DOM and the renderer must agree on every kind of node, and a feature of one is work in the other. The app
   tests run above both, so they do not see a difference; the page is compared with the desktop by eye and by layout snapshots. This is what Flutter gave up on; section 7 says why the
   position here differs, and U6 tests it.
+- **Two layouts.** Maxon's layout must do what browsers do for the chosen rules, and CSS has many corners. The set is small for that reason,
+  and U4 compares the two in a real browser.
 - **#824 has no plan yet,** and holds up the first real app.
 - **A page needs data.** A web app without `fetch` is a toy. It is the first item after the plan for `wasm32-js`, and most real web
   apps wait for it.
@@ -390,6 +472,7 @@ socket and shared memory; that one batch of patches for each turn, and one batch
 
 ## After this plan
 
-1. iOS and Android, once the compiler has the targets.
-2. An MCP server for a running app, so that an agent can use and check the interface it wrote.
-3. Vulkan on Linux, if a Maxon program there can come to load a driver.
+1. The web framework of section 8, which can start after U4.
+2. iOS and Android, once the compiler has the targets.
+3. An MCP server for a running app, so that an agent can use and check the interface it wrote.
+4. Vulkan on Linux, if a Maxon program there can come to load a driver.
