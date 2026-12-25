@@ -1,5 +1,5 @@
 # A foreign type works on arm64-macos as on Windows and Linux (#1012)
-STATUS: AWAITING APPROVAL
+STATUS: APPROVED 2026-12-25
 REV:    1
 BASE:   3d3d6a9231, tree clean, 2026-12-25
 
