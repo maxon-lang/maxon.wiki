@@ -3,6 +3,8 @@
 Status: decided by the maintainer (section 13). Read against main at 1b0e6b109.
 Sections 1 to 3 are what a user sees; 4 to 9 how it works; 10 the evidence; 11 what was refused; 12 the tasks; 13 the
 maintainer's rulings; 14 what is verified and what is assumed.
+Callbacks (section 4) are built for x64 Windows and x64 Linux and are not on main yet. Callbacks on arm64, macOS and Linux,
+are separate work: [Design-safe-ffi-callbacks-arm64](Design-safe-ffi-callbacks-arm64).
 
 ## 0. What it is for
 
@@ -100,7 +102,7 @@ function main() returns ExitCode
 	var values = CIntArray from [5, -3, 9, 1]
 
 	try c.qsort(values, count: 4, width: 4, compare: function(_, a, b) gives -1 if a.value < b.value else 1) otherwise (e) 'failed'
-		print("qsort: {e.displayReason()}\n")
+		print("qsort: {e}\n")
 	end 'failed'
 
 	for v in values 'each'
@@ -111,6 +113,8 @@ function main() returns ExitCode
 	return 0
 end 'main'
 ```
+
+C calls a program on x64-windows and x64-linux. A program built for more targets has its callbacks under `#if`.
 
 ### 2.3 A Win32 window with a window procedure
 
@@ -185,27 +189,32 @@ function onMessage(mutates win Win32 with Screen, window Window, kind CUint, wid
 	return try win.DefWindowProcW(window, kind: kind, wide: wide, long: long) otherwise 0
 end 'onMessage'
 
-function show(mutates win Win32 with Screen) throws ForeignError
-	let procedure = win.keep(onMessage) // C keeps this one, so it has an end of its own
+function runWindow(mutates win Win32 with Screen, consumes procedure ForeignPointer) throws ForeignError
 	let name = WideText.from("maxon")
-	let class = WindowClass.of(procedure.pointer(), name: name)
-	_ = try win.RegisterClassW(class)
+	_ = try win.RegisterClassW(WindowClass.of(procedure, name: name))
 	let window = try win.CreateWindowExW(0, class: name, title: name, style: overlappedVisible, x: useDefault, y: 0, width: 640, height: 480, parent: Option.none, menu: ForeignPointer.none, instance: ForeignPointer.none, parameter: ForeignPointer.none)
 	window.abandon() // Windows destroys it when its user closes it
 
 	while true 'messages'
 		var message as Message
-		if try win.GetMessageW(message, window: Option.none, first: 0, last: 0) <= 0 then break
+		let more = try win.GetMessageW(message, window: Option.none, first: 0, last: 0)
+		if more <= 0 then break
 		_ = try win.DispatchMessageW(message) // onMessage runs in here
 	end 'messages'
+end 'runWindow'
 
-	win.release(procedure)
+function show(mutates win Win32 with Screen) throws ForeignError
+	let procedure = try win.keep(onMessage as Procedure) // C keeps this one, so it has an end of its own
+	try runWindow(win, procedure: procedure.pointer()) otherwise (e) 'failed'
+		try win.release(procedure)
+		throw e
+	end 'failed'
+	try win.release(procedure)
 end 'show'
 ```
 
-(`WindowClass.of`, a factory that fills the other fields with zero, is left out.) `main` opens it with `Win32.open(Screen.create())`, calls `show`, prints `win.app.clicks` and closes it. In `show`, a way
-out that throws still holds `procedure` and is E3919, so the finished sample ends it in a `try ... otherwise` block;
-that is left out here for length.
+(`WindowClass.of`, a factory that fills the other fields with zero, is left out.) `main` opens it with `Win32.open(Screen.create())`, calls `show`, prints `win.app.clicks` and closes it. The program stands
+under `#if os(Windows)`. `show` releases the `Kept` also where the window fails: a way out that still holds it is E3919.
 
 A frame is drawn on `WM_PAINT` with `StretchDIBits(..., bits: win.app.frame, ...)`, the frame being a `ByteArray` of
 the program: one copy, 0.1 to 1 ms for 8 MiB (section 10).
@@ -250,8 +259,8 @@ The conventions of docs/LANGUAGE_REFERENCE.md ("Parameter Conventions", 8239) de
 
 | Written | A scalar | A record of C types | An array of C types | A foreign pointer | A function |
 |---|---|---|---|---|---|
-| lent (none) | by value | `const T *` | `const T *` | the pointer | callback, for this call only |
-| `mutates` | `T *`, in and out | `T *`, in and out | `T *`, in and out | refused | refused |
+| lent (none) | by value | `const T *` | `const T *` | the pointer | callback, for this call only; no word |
+| `mutates` | `T *`, in and out | `T *`, in and out | `T *`, in and out | refused | a callback that changes what it captured (its type `mutates captures`); any other is refused |
 | `sets` | `T *`, out | `T *`, out | refused: C cannot size it | `T **`, out | refused |
 | `consumes` | refused | **by value** | refused | the pointer, which ends | refused: use `keep` |
 | result | by value | by value | refused | by value | refused |
@@ -302,10 +311,22 @@ A callback's type is a function type whose first parameter is `mutates` its fore
 calls `Caller`: the host function gets the instance and the host's own state in one value. Maxon needs it more than
 Rust does:
 - a closure is one expression, and a named function captures nothing (LANGUAGE_REFERENCE.md, "Closures"), so state must arrive as a parameter;
-- the library value is lent to the call while C runs, so a closure cannot also capture it. Compiled here: capturing it moves it, and is E3102 and E3919.
+- the library value is lent to the call while C runs, so a closure cannot also capture it (E3186).
 
-That the callback cannot swap the library for another needs **no new rule**: moving it out of the `mutates` place is
-E3900 and assigning over it is E3919, because the type is linear (compiled here with a model of `Libc`).
+A callback cannot swap the library for another: the value it is lent is never replaced whole. Moving it out of the
+`mutates` place is E3900, and assigning over it is E3919, since the type is linear.
+
+**The parameters after the first are what C gives**, with no convention: the function gets a copy. Each is a number, a
+`bool`, a record that C passes a pointer to, a text, a `ForeignPointer`, a foreign pointer, or an `Option` for null. An
+array is a `ForeignPointer`, since C gives no length. **The result** is nothing, a number, a `bool`, a record by value, a
+`ForeignPointer` or a foreign pointer.
+
+**Refused (E3934):** a record that C passes to the callback by value, and a text or an array as a result. A function type
+is no field of a record: the field is a `ForeignPointer`, which takes `pointer()` of a kept function.
+
+**What crosses is checked.** A number out of its type's range, a null without an `Option`, or another worker's pointer ends
+the worker, since C waits for an answer and there is none. An integer result crosses as a whole word, extended as its type
+is, also where the type is narrow: C may read more of the register than the type has.
 
 One rule is added: **the lent arguments of a foreign call are read before the call begins**, so they may be parts of the
 library value's own fields (`bits: win.app.frame`). They are copied into the shared section first, so a callback that changes
@@ -313,11 +334,19 @@ the frame meanwhile changes nothing that C reads. A `mutates` or `sets` argument
 
 ### 4.2 For one call, or kept
 
-- A function passed directly is for **that call only**. It may be a closure that borrows, like the one given to `sortBy`.
-- `lib.keep(f)` gives a `Kept`, which C may hold until `lib.release(kept)`. It is linear: forgetting it is E3919. The
-  function must own what it captures.
+- A function passed directly is for **that call only**: a named function, a closure or any function value. A closure
+  borrows a parameter, `self`, a match binding or a loop variable, as one given to `sortBy` does. Any other local that owns
+  something it takes whole. A `mutates captures` closure also borrows a `var`; C may not enter it again while it runs.
+- `lib.keep(f)` gives a `Kept`, which C may hold until `lib.release(kept)`. Both take `try`. C gets `kept.pointer()`, a
+  `ForeignPointer`. A `Kept` is linear: forgetting it is E3919. What is kept is a named function, or a closure written in
+  the call of `keep`, which owns what it captures. A `Kept` field or parameter takes `keep(f as Name)`. A foreign type has
+  no field of a `Kept` (E3935): it lies beside the library value.
+- A function may be released while it runs. C may not call it from then on, and what it captured is dropped when its last
+  run returns.
 - C that calls either one after its end has a stale pointer. There is no right answer to give it, so the worker is ended and the
-  waiting call, or the next one, throws `callbackEnded`, naming the callback's type.
+  call that C ran in throws `callbackEnded`, naming the callback's type.
+- A library value gives C at most 1,024 functions at a time. With none left, `keep` or the call throws `callbacksFull`, and
+  C is not called.
 
 ### 4.3 Who runs it, and when
 
@@ -325,19 +354,30 @@ the frame meanwhile changes nothing that C reads. A `mutates` or `sets` argument
 
 - **During a call:** the call's wait takes the request, runs the function and answers. Nested calls and callbacks to any depth
   are the same loop again. A nested call runs on the C thread whose callback is being answered, on top of its frames, as a C caller expects.
-- **From a thread the library made:** the same. Its request waits until the program is next in a call. While the program waits in a call on
-  one C thread, requests of the others are answered too, so a C thread that is joined in that call cannot deadlock on its callback.
-- **With no call going on:** `lib.serve(deadline)` waits and answers callbacks. A program built on library
+- **C calls back on the thread that the call runs on.** Fibers of that thread may call too: their functions are answered in
+  the order of one stack, the last one called first.
+- **A signal handler** may call back while C runs, on whatever stack it runs, and at no other time.
+- **A child of `fork` or `vfork` may not call back.** There is no program to answer it: the call ends that process, and the
+  worker goes on.
+- **From a thread the library made:** refused today. The worker is ended and the call throws `protocolBroken`. T5 serves such
+  a thread: its request waits until the program is next in a call, and while the program waits in a call on one C thread,
+  requests of the others are answered too, so a C thread that is joined in that call cannot deadlock on its callback.
+- **With no call going on** (T5, not built): `lib.serve(deadline)` waits and answers callbacks. A program built on library
   threads loops on it, usually in a green thread or service of its own.
 
 Callbacks therefore never run at once with each other or with the code around the call, and need no locks. The alternative, cgo's (a C thread
 gets a new goroutine), needs shared state, which Maxon does not have.
 
-**Order:** requests of one C thread in their order; between C threads, as they arrive.
+**Order** (with T5's threads): requests of one C thread in their order; between C threads, as they arrive.
 
-**What a callback may do:** what a message may (LANGUAGE_REFERENCE.md:7799, "Holders Never Wait"): compute, call the library, read files, sleep, send
-messages. It does not await a service's reply, since the service that holds the library would then hold itself. This is checked: E3210 as at a `requires service` interface. A
-closure for one call is checked as the caller's code, as `sortBy`'s is.
+**What a callback may do** depends on how C was given it.
+- A function for one call, named or closure, is checked as the caller's code, as `sortBy`'s is. It may await a service's
+  reply where the caller may: nobody but the waiting caller holds the library value, so nothing can wait for ever by that.
+  In a message the caller holds its service, so there a function that may wait on another party is E3221.
+- A kept function may run in any later call, a message's among them, so it is held to a message's rules where it is kept
+  (LANGUAGE_REFERENCE.md, "Holders Never Wait"). It waits on no other party (E3210), what it sends names a backlog policy
+  (E3957), and it calls nothing that the check cannot see (E3221).
+
 
 ### 4.4 When it goes wrong
 
@@ -347,8 +387,19 @@ closure for one call is checked as the caller's code, as `sortBy`'s is.
 | the callback throws | cannot be written: a function type has no `throws` (E3101). It returns what C understands as failure, and may note its error in the state |
 | the callback is slow, or parks | C waits. The program's other green threads run. For a window, the window does not redraw meanwhile |
 | its service is asked to stop | nothing at once: the running message ends first, and the state's `finish` closes the library |
-| C jumps out over the callback (`longjmp`, a C++ exception) | after the answer, C's own business. Out of a nested call, the replies no longer nest: the worker is ended and the call throws `protocolBroken` |
-| a real-time thread calls it (audio) | works, with no promise about time. C of the user's own should feed that thread |
+| C leaves the callback by `longjmp` | the worker is ended and the call that C left throws `protocolBroken`. Until then the function may run again at each call back. No answer of C's is taken |
+| an exception, or glibc's forced unwind (`pthread_exit`, a cancel), leaves the callback | the worker is ended before a frame of the program is left, and the call throws `protocolBroken` |
+| musl's `pthread_exit` within a callback | it unwinds nothing: `exited(0)` |
+| C gives, or the function returns, what does not fit | the worker is ended: `outOfRange`, `nullPointer`, `pointerOfAnother` or `tooLarge` |
+| a thread that C made calls it, a real-time one too (audio) | `protocolBroken` today. With T5 it works, with no promise about time; C of the user's own should feed that thread |
+
+**How a jump is seen.** A jump unwinds nothing and gives no sign. A callback that C left is known later, in one of two ways:
+a new callback's record overlaps its record, or C returns from the outer call with another depth of callbacks than it began
+with. Stack bounds are not used.
+
+**The entries.** C calls the program through the same slots on x64 Windows and x64 Linux. The entries save the registers that
+C's callee keeps and tell where they are, so that a walk from a callback finds C's frame. On Linux the image describes its
+frames in `PT_GNU_EH_FRAME` ([Design-safe-ffi-linux](Design-safe-ffi-linux), section 10).
 
 ## 5. Threads, sharing and order
 
@@ -360,14 +411,15 @@ closure for one call is checked as the caller's code, as `sortBy`'s is.
 - A call waits as cgo's does: a system wait inside `enterBlocking`/`exitBlocking` (runtime/green.maxon:1132-1200, Go's
   `entersyscall`), so the monitor hands the processor to other work. One OS thread is held for each call that is waiting.
 - **A call does not spin.** Only a running callback does: C waits up to 20 us for its answer before it sleeps, and the program
-  as long for the next request after an answer, never with one processor. A library that calls back 100,000 times, as a sort does, needs it: 11 ms against more than a second.
+  as long for the next request after an answer, never with one processor. A library that calls back 100,000 times, as a sort does, needs it: a `qsort` of 10,000 numbers takes about 40 ms on Windows and 150 ms on Linux, and more than a second without it.
+  While a callback runs, the green thread is not blocked.
 - **Limit, said plainly:** while `GetMessageW` waits, no other green thread can call that library. A window that must react to other work uses a timer,
   `MsgWaitForMultipleObjects` with a time, or `PeekMessage` and `sleep`.
 
 ## 6. Ends
 
-`ForeignError` is a union: `crashed(code)`, `exited(code)`, `deadlinePassed`, `ended`, `callbackEnded(name)`, `nullPointer(function)`,
-`textHoldsZero`, `pointerOfAnother`, `protocolBroken`. `open` throws `ForeignOpenError`: `libraryNotFound(name, reason)`,
+`ForeignError` is a union: `crashed(code)`, `exited(code)`, `deadlinePassed`, `ended`, `callbackEnded(name)`, `callbacksFull(name)`,
+`nullPointer(function)`, `outOfRange(function)`, `tooLarge(function)`, `textHoldsZero`, `pointerOfAnother(function)`, `protocolBroken`. `open` throws `ForeignOpenError`: `libraryNotFound(name, reason)`,
 `symbolNotFound(name)`, `workerNotStarted(reason)`. Every function that the program can reach is looked up in `open`, so a missing one fails there and not in the middle of a run.
 
 - **A crash:** the waiting call throws `crashed` with the system's code. Every later call throws `ended`. `close()` still ends the value.
@@ -380,7 +432,7 @@ closure for one call is checked as the caller's code, as `sortBy`'s is.
 - **The program ends first:** Windows: a job that kills on close. Linux and macOS: a small thread in the worker reads a pipe whose other end only the program holds, and calls `_exit`
   at its end. `PR_SET_PDEATHSIG` is not used: it follows the *thread* that forked, and the runtime's threads end.
 - **Streams:** the worker inherits the standard streams, so C's `printf` is seen. It ignores Ctrl-C and lives by the program's decision. On macOS, where the program's standard input is its controlling terminal, the worker's is the null device.
-- **A library that ends the thread of its call** ends the worker: `exited(code)`.
+- **A library that ends the thread of its call** ends the worker: `exited(code)`. Within a callback, glibc's `pthread_exit` is `protocolBroken` (4.4).
 
 ## 7. The worker on each target
 
@@ -409,7 +461,7 @@ today. On a system with no loader at all, `open` throws `workerNotStarted` and t
 arguments (targets.tsv:59-60), and no convention classifies a struct passed by value. `callHostN` passes words only and does not exist on Linux (maxon-bin/ast/builtins_raw.tsv:249-263), so it is not the road.
 
 **Callback addresses** come from a fixed table of small stubs in the image, 1024 of them, linked only where a callback is used. Go does the same on Windows, with 2000 and never reused
-(`runtime/zcallback_windows.go`, `cb_max`); ours are reused after a release. A table needs no memory that is both writable and executable, which macOS refuses without an entitlement.
+(`runtime/zcallback_windows.go`, `cb_max`); ours are reused after a release, or when the call that a closure was lent for returns. A table needs no memory that is both writable and executable, which macOS refuses without an entitlement.
 
 **What ships** is the program, and beside it any dynamic library that the system lacks. No C compiler is needed.
 
@@ -641,6 +693,10 @@ Two processes on this machine (Ryzen 7 5800X, Windows 11), C at -O2, shared sect
 | copy of 64 KiB / 8 MiB into the section (in cache) | 0.6 us / 92 us | |
 | qsort of 10,000 ints, 158,458 callbacks | 10.7 ms, against 0.7 ms in one process | |
 
+As built, a callback is about 0.3 us there and back on Windows and 1.3 us on Linux, a system call included, where C calls
+again at once. After 20 us without a message each side sleeps, and the next call or answer then costs about 10 us on Windows.
+A `qsort` of 10,000 numbers takes about 40 ms on Windows and 150 ms on Linux.
+
 Marshalling, the runtime's blocking bracket and validation are not in these figures. Reading them:
 - A call costs about 10 us. For a call that does a millisecond of work that is 1 %.
 - It is wrong for a small function called in a loop. C of the user's own makes that loop one call (section 0).
@@ -750,8 +806,8 @@ is `mutates` the library, a named function and a closure as callbacks, a nested 
 - that macOS lets a signed program unmap a segment of its own image before `main`. If not, `mprotect` to no access does the same work;
 - the section of 1 GiB, reserved and committed as needed (T1);
 - what the Windows metadata states for each parameter: known from its use by other languages' generators, not read in a file here. G2 starts by reading one. How C libraries in practice fall under the marks of 9.1 was not measured either;
-- the programs of section 2 use syntax that does not exist, so none was compiled; some names of the library may change. The model also showed that a method cannot today pass its `self` to a `mutates` parameter (E2013), so the supplied call must be made by the compiler and not written in the library;
+- the programs of section 2.2 and 2.3 follow those of the reference, which were built and run; that of 2.4 was not compiled. The model also showed that a method cannot today pass its `self` to a `mutates` parameter (E2013), so the supplied call must be made by the compiler and not written in the library;
 - on macOS: AppKit on the worker's main thread, and library validation in a signed program;
 - `$ORIGIN` under musl's loader;
 - a shared futex on Linux and a cross-process wait on macOS as cheap as an event on Windows. If macOS has no public one on the oldest version supported, a pipe wakes the sleeper and the spin hides it when hot;
-- the round trip in the real runtime, which T1 measures. T4 measures the 20 us spin of a callback, a starting figure and not a ruling.
+- the round trip of a call in the real runtime, which T1 measures. The 20 us spin of a callback is a starting figure and not a ruling.

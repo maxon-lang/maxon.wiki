@@ -210,4 +210,21 @@ run before it lands.
 - 2026-12-25: ruling 4's digest is the link's build stamp of the code, read from memory.
 
 
+## 10. Functions that C calls (x64-linux)
+
+Built for x64-windows and x64-linux, and not on main yet. The language and its rules are section 4 of
+[Design-safe-ffi](Design-safe-ffi). arm64 is separate work: [Design-safe-ffi-callbacks-arm64](Design-safe-ffi-callbacks-arm64).
+
+- **The slots** are those of Windows. C calls the program through the same table of stubs on both systems. The link holds
+  that their code reaches no thread context, since the worker has none.
+- **The entry** saves the registers that C's callee keeps and tells where they are, so that a walk from a callback, or from a
+  signal handler within the entry, finds C's frame.
+- **The frames.** The image describes the frames of its code as C's unwinder reads them, in an `.eh_frame` and its header,
+  which a `PT_GNU_EH_FRAME` names. An image whose program gives C no function has neither.
+- **Leaving a callback.** An exception, or glibc's forced unwind (`pthread_exit`, a cancel), out of a callback ends the worker
+  with the protocol error. musl's `pthread_exit` unwinds nothing and ends it with `exited(0)`.
+- **A signal handler** may call back while C runs and at no other time. A `vfork` child may not call back, nor may a `fork`
+  child: the call ends that process.
+- **Cost:** about 1.3 us a callback where C calls again at once, a system call included.
+
 **As landed (2026-12-25), against revision 1:** landing 1 went in three parts (kept descriptors, compiler, runtime); the build ID covers code alone, so two programs that differ only in constants share it; the worker is started with the keys of the terminal blocked; its record is a page that a fork wipes; the section is left out of cores; an open asks for a memfd that is never executable; the layout of the section is version 5.
