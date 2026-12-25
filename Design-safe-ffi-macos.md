@@ -1,5 +1,5 @@
 # A foreign type works on arm64-macos as on Windows and Linux (#1012)
-STATUS: APPROVED 2026-12-25
+STATUS: LANDED cfff31b3 (foreign types run on arm64-macos since 8dee7489)
 REV:    1
 BASE:   3d3d6a9231, tree clean, 2026-12-25
 
@@ -338,4 +338,21 @@ run on macOS 13 to 26.
 
 ## 9. Amendments
 
-(none)
+All of 2026-12-25, none of them a change of the approach.
+
+- **`safeffi check` judges the declared library and no other** (8dee7489). The plan had it follow dyld through every library that is needed.
+  Each review found more of dyld's cases, so it now reads the file that the loader is certain to take for the declared name, and says of a
+  needed library that it cannot place that it was not read. A function is `found`, `missing` (certain), or `not found`: in no file read, with
+  the nearest name and the libraries that it may come from. `not found` is a finding too, with exit code 1. The same on Windows, Linux and
+  macOS, but a DLL's imports are not named, since Windows looks for a function in the one module alone.
+- **The end of the thread that serves** (the last landing). Where C ends that thread by `pthread_exit` or a cancel while other threads of the
+  library live, macOS tells nobody, and the call waited. The destructor of a pthread key ends the worker, and the program is told `exited(0)`.
+  The other threads get a second to end first. `docs/COMPILER.md` states the limits, a bare `bsdthread_terminate` among them.
+- **The same on Linux** (e7aeca12, 2ce39103, 7e347c37). Three faults of the watch over that thread, found beside the work on macOS: newer
+  kernels refused it, an `execve` in another thread of the library was taken for the end, and a watch that began within the worker's own
+  `execve` was over at once.
+- **Descriptors and the terminal** (a43f3427, 26c41308, 7b18b868, ab4ce947). A library cannot take the worker's descriptors or handles, and a
+  program has its terminal back from a library that took it.
+
+**Left:** callbacks. C can call a function of the program on x64-windows alone. For arm64-macos the code that C enters the program by
+(`rt.foreign.slots`) is not written, nor are the cases of the runtime's tier that call back.
