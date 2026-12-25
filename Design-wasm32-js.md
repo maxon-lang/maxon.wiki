@@ -88,9 +88,9 @@ they need an answer before J3 starts. 5 was ruled by the maintainer on 2026-12-2
 - The loader keeps the memory and the instance in its own scope. It exports `ended`, a promise of the program's exit code.
 - It takes a new view of the memory after every call into the program, since a grown memory detaches the old one.
 - **What a browser must have:** WebAssembly with bulk memory, and 64-bit integers as `BigInt` between it and JavaScript. That is
-  Chrome 85, Firefox 79 and Safari 15, of 2020 and 2021. A program that drops or clones a type that leads back to itself, such
+  Chrome 91, Firefox 89 and Safari 16.4, of 2021 to 2023, which the vector instructions of [Design-simd](Design-simd) need. A program that drops or clones a type that leads back to itself, such
   as a linked list, needs tail calls too: Chrome 112, Firefox 121, Safari 18.2, the last of December 2024. J2 replaces those
-  with a loop on this target, so that every program runs on the older set.
+  with a loop on this target, so that every program runs on that set.
 - Where WebAssembly is missing or refused, `ended` fails with a message that says so, and the page can show its own. A site
   with a content security policy must allow `'wasm-unsafe-eval'`.
 - A panic prints its message, ends the program and leaves the page as it is. The loader enters an ended program no more.

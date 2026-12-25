@@ -32,7 +32,7 @@ and a window size. A renderer written in Maxon draws it on the desktop, and the 
 | Library or syntax? | A library first. Syntax comes once several apps have shown the right shape (U15). |
 | Foreign code? | **No FFI.** No C library, not even for a prototype. The runtime tier calls the system directly, as it does for files and sockets. |
 | Software renderer? | Yes, a full product path and not only a fallback, so that an app runs where there is no working GPU. |
-| SIMD? | **It comes first.** This plan starts once SIMD is in the language, and the renderer uses it from the start. |
+| SIMD? | **It comes first.** This plan starts once stages S1 to S5 of [Design-simd](Design-simd) are done, and the renderer uses vectors from the start. |
 | Testing? | Designed in from the first stage. |
 | What draws in a browser? | **DOM elements.** Maxon decides the look and the rules of the layout, and the browser lays out and paints real elements and text. Custom drawing uses a canvas. |
 | Is a web framework part of this? | **No, it is a separate feature.** This plan is shaped so that one can be built on it. |
@@ -362,13 +362,13 @@ The names in the block above are those of the first prototype. `navigation` beco
 
 | Done | Stage | What it establishes | Waits on | Needs a ruling |
 |---|---|---|---|---|
-| [ ] | U1 | A flow and an environment give the shells for every width, for iOS, Android, Windows and Material | SIMD | 1, 2, 3 |
+| [ ] | U1 | A flow and an environment give the shells for every width, for iOS, Android, Windows and Material | SIMD S4, S5 | 1, 2, 3 |
 | [ ] | U2 | An app is driven with no window, by meaning and with its own clock | U1, #209 | |
 | [ ] | U3 | The vocabulary holds for a mail client and a document editor | U2 | |
 | [ ] | U4 | Views have layout, stable identities, focus, forms and animation, and can be written as HTML and patches | U3 | |
 | [ ] | U5 | The calculator runs in a browser | U4, J1, J2, #824 | 6 |
 | [ ] | U6 | The mail client is a proper web app: addresses, back button, links, typing, screen reader, background work | U5 | |
-| [ ] | U7 | The cost of blending is known, on one core and several | SIMD | |
+| [ ] | U7 | The cost of blending is known, on one core and several | SIMD S4, S5 | |
 | [ ] | U8 | A display list becomes an image in software, redrawing only what changed | U4, U7 | |
 | [ ] | U9 | Text is read, shaped and drawn by Maxon, first for Latin, Greek and Cyrillic | U8 | 4 |
 | [ ] | U10 | The calculator runs in a window on Windows, drawn in software | U9, #998 | |
@@ -381,7 +381,7 @@ The names in the block above are those of the first prototype. `navigation` beco
 - **It lands in parts:** U1 to U3, U4, U5 and U6, U7 to U9, U10 and U11, then U12, U13, U14 and U15 each alone.
 - **U5 waits for #824, the largest piece of the other plan.** U7 to U9 need nothing of the web, so they go ahead if U4 is done
   before #824 is. That keeps "web first" without leaving the work idle.
-- **The whole plan waits for SIMD.** U1 and U7 are its first stages, and can run side by side.
+- **The whole plan waits for S1 to S5 of SIMD.** U1 and U7 are its first stages, and can run side by side.
 - Arabic, Indic scripts and bidirectional text follow U9 in a plan of their own. Until then right-to-left layout is tested at the
   level of the shell and the layout alone.
 

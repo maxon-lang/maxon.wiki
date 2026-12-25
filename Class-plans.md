@@ -57,6 +57,6 @@ Queues A and B run side by side, one session each; a queue takes its plans in tu
 
 A feature's stages are the sub-issues of its issue, which hold their state and what they wait on. They are in no queue.
 
-- [simd](Design-simd): Vectors of 128 bits that a program holds, computes with, and reads from its arrays ([#1023](https://github.com/maxon-lang/maxon/issues/1023)), draft
+- [simd](Design-simd): Vectors of 128 bits that a program holds, computes with, and reads from its arrays ([#1023](https://github.com/maxon-lang/maxon/issues/1023))
 - [ui](Design-ui): [#1030](https://github.com/maxon-lang/maxon/issues/1030)
 - [wasm32-js](Design-wasm32-js): [#1024](https://github.com/maxon-lang/maxon/issues/1024)

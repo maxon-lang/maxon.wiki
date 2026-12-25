@@ -1,6 +1,6 @@
 # SIMD in the language: vectors of 128 bits that a program holds, computes with, and reads from its arrays
 
-STATUS: draft, waits for the rulings below.
+STATUS: approved, not started. The maintainer ruled on 2026-12-24.
 
 Feature issue: [#1023](https://github.com/maxon-lang/maxon/issues/1023) · Priority: P2
 
@@ -18,12 +18,11 @@ every target.
   library of mathematics over vectors.
 - **Between two designs that both satisfy a stage, take** the one whose result is the same on every target, then the faster.
 
-## Rulings needed
+## Rulings
 
-A stage takes the recommendation where no ruling was given. **1 to 4 shape everything after them, so they need an answer
-before S2 starts.**
+All seven were ruled by the maintainer on 2026-12-24.
 
-| # | Question | Recommendation |
+| # | Question | Ruling |
 |---|---|---|
 | 1 | How is a vector type written? | **A fixed set of built-in types:** `U8x16`, `U16x8`, `U32x4`, `I32x4`, `F32x4`. The other form, `Vector with 16 Byte`, reads like `FixedArray with 16 Byte` but promises combinations that no processor has. A type is added with its first user. |
 | 2 | Maxon's `+` never wraps, and lanes do. What does `+` mean on integer lanes? | **Nothing: it is refused.** The program writes `wrappingAdd` or `saturatingAdd`. Operators stay where they cannot surprise: `and`, `or`, `xor`, `not` and `shr` on unsigned lanes, and `+ - * /` on `F32x4`, which follow IEEE 754 as `float` does. |
@@ -31,7 +30,7 @@ before S2 starts.**
 | 4 | What may a program assume of an x64 processor? | **SSSE3 and SSE4.1** (x86-64-v2). `floor`, `ceil` and `round` already compile to an SSE4.1 instruction with no test. A program that uses vectors checks once at its start, and says what is missing. |
 | 5 | WebAssembly has vector instructions from Chrome 91, Firefox 89 and Safari 16.4. The plan of `wasm32-js` promises Chrome 85, Firefox 79 and Safari 15. | **Raise its floor to the newer set.** An engine checks a whole module before it runs, so a program cannot test and fall back. The alternative is to raise it only for programs that use vectors, at the price of two lowerings. |
 | 6 | How is a 32-bit float written? | **A new primitive, `float32`.** An alias such as `float(f32.min to f32.max)` is a double with a range check, and packing it would silently drop digits. `as` converts to `float32` and rounds. |
-| 7 | Must the UI wait for S6 and S7? | **No, for S1 to S5.** The renderer uses nothing of S6 and S7. The links on U1 and U7 would then name S5. |
+| 7 | Must the UI wait for S6 and S7? | **No, for S1 to S5.** The renderer uses nothing of S6 and S7. The UI and its stages U1 and U7 wait for S4 and S5, which wait for the rest. |
 
 ## Design
 
@@ -139,15 +138,15 @@ arithmetic for `+ - * /` and the square root (run), so the interpreter needs not
 
 ## Stage order
 
-| Done | Stage | Rule it establishes | Waits on | Not beside | Needs a ruling |
-|---|---|---|---|---|---|
-| [ ] | S1 | Every 128-bit operation the runtime has works on every target, WebAssembly by its own vector instructions | | #792, J1, J2 | 5 |
-| [ ] | S2 | A program holds a vector in a local, passes it, returns it, and keeps it across a call | S1 | | 1, 2, 3, 4 |
-| [ ] | S3 | One clause proves every vector access of a row, its end included | S2 | | |
-| [ ] | S4 | A row of bytes is blended by vectors, exactly as by scalars, and its cost is known | S3 | | |
-| [ ] | S5 | Lanes of 32 bits, integer and float, give the same result on every target | S2 | S4 | |
-| [ ] | S6 | A vector lives wherever a `float` does | S2 | | |
-| [ ] | S7 | An array holds 16- and 32-bit numbers in 2 and 4 bytes, and vectors read them | S3, S5 | #792 | 6 |
+| Done | Stage | Rule it establishes | Waits on | Not beside |
+|---|---|---|---|---|
+| [ ] | S1 | Every 128-bit operation the runtime has works on every target, WebAssembly by its own vector instructions | | #792, J1, J2 |
+| [ ] | S2 | A program holds a vector in a local, passes it, returns it, and keeps it across a call | S1 | |
+| [ ] | S3 | One clause proves every vector access of a row, its end included | S2 | |
+| [ ] | S4 | A row of bytes is blended by vectors, exactly as by scalars, and its cost is known | S3 | S5 |
+| [ ] | S5 | Lanes of 32 bits, integer and float, give the same result on every target | S2 | S4 |
+| [ ] | S6 | A vector lives wherever a `float` does | S2 | |
+| [ ] | S7 | An array holds 16- and 32-bit numbers in 2 and 4 bytes, and vectors read them | S3, S5 | #792 |
 
 S5 and S6 can run beside S3 if they do not touch the same files at once. The largest are S2 and S7.
 
