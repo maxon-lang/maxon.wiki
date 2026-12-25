@@ -25,15 +25,22 @@ page. A screen that people work in reacts at once. The author picks which for ea
 - **Between two designs that both satisfy a stage, take** the one that works with no JavaScript, then the one whose mistake shows
   in a test.
 
-## Rulings needed
+## Rulings
 
-A stage takes the recommendation where no ruling was given.
+### Decided by the maintainer
+
+| Question | Ruling |
+|---|---|
+| How do a live page and its server talk? | **WebSockets** (2026-12-24). Events sent down a streamed answer (#538) need less of the server, but `HttpServer` speaks HTTP/1.1, where [browsers open six connections to a site](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events). A few open tabs would use them all up, and the next one would hang. |
+
+### Open
+
+A stage takes the recommendation where no ruling was given. Question 3 is the one decided above.
 
 | # | Question | Recommendation | Needed by |
 |---|---|---|---|
 | 1 | Where does it live? | **`stdlib/web/`, until packages exist (#36).** It calls nothing of the system, so it could be a package, and moves then. | W1 |
 | 2 | How is the way chosen? | **For each destination, by the app, with `pages` as the default.** The framework never picks by itself. | W1 |
-| 3 | How do a live page and its server talk? | **A WebSocket.** Events sent down a streamed answer (#538) need less of the server, but `HttpServer` speaks HTTP/1.1, where [browsers open six connections to a site](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events). A few open tabs would use them all up, and the next one would hang. | W4 |
 | 4 | Who writes the browser's loader, if live comes before U5? | **Live does.** U5 waits for #824 and live does not. The loader applies patches and reports events in both, so U5 then takes it over. | W5 |
 | 5 | How long is a live page kept when its connection drops? | **30 seconds,** as a setting. After that it is built anew from its path and the saved data. | W5 |
 | 6 | Is signing in with a password part of this? | **Yes, but last.** The library has no function for storing passwords safely, and one is needed first. | W7 |
@@ -133,7 +140,7 @@ The author should not have to think of these. Each holds without a setting:
 | [ ] | W1 | A request for a destination is answered with a page, and tested with no network | U4 | 1, 2 |
 | [ ] | W2 | A form or a button changes something, with JavaScript off, and no other site can send it | W1 | |
 | [ ] | W3 | A visitor has a session | W2 | |
-| [ ] | W4 | `HttpServer` gives a connection over to a WebSocket | | 3 |
+| [ ] | W4 | `HttpServer` gives a connection over to a WebSocket | | |
 | [ ] | W5 | A destination is live | W3, W4 | 4, 5 |
 | [ ] | W6 | One site has pages, live screens and an app in the browser, each taking over from the other | W5, U6 | |
 | [ ] | W7 | A visitor signs in with a password | W3 | 6 |
