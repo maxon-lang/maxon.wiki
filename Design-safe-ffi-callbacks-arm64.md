@@ -43,7 +43,7 @@ macOS gets the table: #1060 asks for `protocolBroken`, and Apple's unwinder read
 both. Where a macOS older than the one probed does not read it, the throw ends in `crashed(6)`.
 
 **Stated limit.** After a `longjmp` out of a nested call, C may call back before the depth is checked, from a place on the stack that does not lie over the
-abandoned frame. The program's function then runs once more, with what it does, before the worker is ended. No answer of C's is taken.
+abandoned frame. The program's function then runs at each such call back, with what it does, until the call that was left fails with `protocolBroken`. No answer of C's is taken.
 
 **The order of memory.** Every request, answer, callback and nested call is published by a release store of its number and read after an acquire
 load of it (`stlr`, `ldar`); the word of a sleeper is a compare-and-swap with both. Nothing is added. The handshake before a sleep
@@ -86,4 +86,4 @@ All red today, by E3104 or for want of the code.
 
 ## 9. Amendments
 
-(none)
+- 2026-12-25: after a jump that the overlap does not see, the function runs at each call back until the left call fails, not once more (seen on x64: three of three).
