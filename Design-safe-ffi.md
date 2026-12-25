@@ -379,7 +379,8 @@ closure for one call is checked as the caller's code, as `sortBy`'s is.
 - **`close()`** asks the worker to `exit(0)`, so C's buffers are flushed and its `atexit` functions run, waits up to 5 s, then kills it.
 - **The program ends first:** Windows: a job that kills on close. Linux and macOS: a small thread in the worker reads a pipe whose other end only the program holds, and calls `_exit`
   at its end. `PR_SET_PDEATHSIG` is not used: it follows the *thread* that forked, and the runtime's threads end.
-- **Streams:** the worker inherits the standard streams, so C's `printf` is seen. It ignores Ctrl-C and lives by the program's decision.
+- **Streams:** the worker inherits the standard streams, so C's `printf` is seen. It ignores Ctrl-C and lives by the program's decision. On macOS, where the program's standard input is its controlling terminal, the worker's is the null device.
+- **A library that ends the thread of its call** ends the worker: `exited(code)`.
 
 ## 7. The worker on each target
 
@@ -434,9 +435,9 @@ end 'Prices'
 |---|---|---|
 | Windows | the program's directory, the system's directories, the current directory, `PATH` | `LoadLibraryExW` with no flags |
 | Linux | `LD_LIBRARY_PATH`, the program's directory, the loader's cache, the system's directories | `dlopen`; the image's dynamic section has the `DT_RUNPATH` `$ORIGIN` |
-| macOS | the program's directory, then what `dlopen` searches for a plain name (`DYLD_LIBRARY_PATH`, the current directory, the fallback directories) | `dlopen("@executable_path/<name>")`, and `dlopen(<name>)` only where that file does not exist |
+| macOS | `DYLD_LIBRARY_PATH`, the program's directory, the current directory, the system's libraries, `DYLD_FALLBACK_LIBRARY_PATH` | `dlopen("@executable_path/<name>")`, and `dlopen(<name>)` only where that file does not exist |
 
-A name with a directory in it is a path, absolute or from the current directory, and nothing is searched. On macOS a library of the program's directory that exists and does not load is an error: the search does not go on to another copy.
+A name with a directory in it is a path, absolute or from the current directory, and nothing is searched, but that on macOS `dlopen` itself looks first in `DYLD_LIBRARY_PATH` for a file of the path's last name. On macOS a library of the program's directory that exists and does not load is an error: the search does not go on to another copy.
 - An import library (`sqlite3.lib` beside `sqlite3.dll`) holds no code. It is refused, and the error names the DLL to write instead.
 - Names that differ by target stand under `#if os(...)` and `#if arch(...)`, as for dynamic ones.
 
@@ -750,7 +751,7 @@ is `mutates` the library, a named function and a closure as callbacks, a nested 
 - the section of 1 GiB, reserved and committed as needed (T1);
 - what the Windows metadata states for each parameter: known from its use by other languages' generators, not read in a file here. G2 starts by reading one. How C libraries in practice fall under the marks of 9.1 was not measured either;
 - the programs of section 2 use syntax that does not exist, so none was compiled; some names of the library may change. The model also showed that a method cannot today pass its `self` to a `mutates` parameter (E2013), so the supplied call must be made by the compiler and not written in the library;
-- arm64: the loader route on Linux, and everything on macOS (nothing was run there): `dlopen` from a program started again, AppKit on its main thread, library validation in a signed program;
-- the search on macOS, which is from Apple's archived manual of `dlopen` (T2 runs it first), and `$ORIGIN` under musl's loader;
+- on macOS: AppKit on the worker's main thread, and library validation in a signed program;
+- `$ORIGIN` under musl's loader;
 - a shared futex on Linux and a cross-process wait on macOS as cheap as an event on Windows. If macOS has no public one on the oldest version supported, a pipe wakes the sleeper and the spin hides it when hot;
 - the round trip in the real runtime, which T1 measures. T4 measures the 20 us spin of a callback, a starting figure and not a ruling.
