@@ -1,6 +1,6 @@
 # `maxon safeffi check` finds a C function that its library does not have
 
-STATUS: AWAITING APPROVAL
+STATUS: APPROVED 2026-12-25
 REV: 1
 BASE: eefba00354, tree clean, 2026-12-25
 
@@ -75,7 +75,7 @@ Added: a 32-bit PE library, since the issue reads both widths; names that outgro
 
 Two landings, by the maintainer's side: the module with its readers, then the command.
 
-## 8. Open questions
+## 8. Settled at the approval: yes to all three. A name that ends in a dot gets no .dll
 
 1. Cases 3 and 9 as in the table of section 6.
 2. The source argument is optional and may name a target of the driver file, as `lint` takes it. The issue shows this form and also says "as `maxon check`", which takes neither.
