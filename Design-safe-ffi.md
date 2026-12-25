@@ -264,8 +264,8 @@ A lend is an address and a move is the value itself, which is what these words m
   `CUint64`, `CInt`, `CUint`, `CLong`, `CUlong`, `CSize`, `CFloat`, `CDouble`, `CBool`. They are ordinary ranged aliases of a
   module of the library, `foreign`; those whose width differs by target stand under `#if` (`CLong` is 32 bits on Windows).
   A subtype declared `implements CInt` crosses as a `CInt`; its range is checked on arrival. An alias that names no
-  C type is refused, and the error names the C types that fit. A subtype must have its parent's signedness (E3178, compiled
-  here), so a non-negative domain alias of a signed C type is cast with `as` by the binding.
+  C type is refused, and the error names the C types that fit. A range with no
+  negative value is refused today under a signed C type (E3178, compiled here); maxon-lang/maxon#1008 lifts that, since most of C's `int`s are never negative.
 - **Records**: an ordinary `type` whose every field crosses, with C's natural layout of the target. Maxon keeps such a
   record at 8 bytes a field (LANGUAGE_REFERENCE.md:1742), so the stub converts; the user never sees the difference.
   Unions, bit fields and packed layouts are refused: a fixed array of bytes stands for them, or C of the user's own.
@@ -570,6 +570,8 @@ An agent settles each one from the library's documentation, by writing the real 
 
 **What a header does say is used:** Microsoft's annotations (`_In_`, `_Out_`, `_Inout_`, `_In_opt_`, `_Out_writes_`), `_Nullable`, `_Nonnull`, `static 4` in an array parameter, `const`. Such a parameter gets its real type.
 
+**Ranges.** A header does not know a range, so the C names are written (`CInt`). The printed list of assumptions ends with one line that invites the author to give a number with a meaning a typealias of its own, `typealias Volume = int(0 to 100) implements CInt`. It marks nothing in the file, since a C name is correct as it stands, and `check` accepts the alias as a valid reading.
+
 #### The C reader
 
 - **The whole preprocessor** of C11: includes, conditions, both kinds of macros, `#pragma once` and `pack`.
@@ -723,6 +725,8 @@ No task but T4 lets the compiler accept a program that an approved design refuse
 9. **The generator marks only the places where a wrong guess would run and be wrong**, and prints a list of everything it assumed.
 10. **A dynamic library is found the way the system finds it**, since that is what people expect, and in the program's own directory on every system.
 11. **WebAssembly gets components, not safe FFI**, as a later project of its own (maxon-lang/maxon#1002).
+12. **`foreign` stays on each function, and Maxon methods stay allowed in a foreign type, which is a type and no interface.** The word tells a C function from a method whose body was forgotten.
+13. **A number crosses as the C type it names, by `typealias Volume = int(0 to 100) implements CInt`, and never by its range alone**, not even an exact one: `int(0 to 255)` would silently be one byte where C has an `int`, and every later field of a record would be read from the wrong place. Ranged aliases of the program's own are preferred to the bare C names, in fields, elements and what a pointer points at as in parameters.
 
 ## 14. Verified, and assumed
 
