@@ -1,6 +1,6 @@
 # `maxon safeffi check` finds a C function that its library does not have
 
-STATUS: STAGE 1/2 LANDED c15d432c
+STATUS: LANDED f6162f873c (stage 1: c15d432c)
 REV: 1
 BASE: eefba00354, tree clean, 2026-12-25
 
