@@ -1,5 +1,5 @@
 # A foreign type works on x64-linux and arm64-linux as on x64-windows (#1011)
-STATUS: APPROVED 2026-12-25
+STATUS: LANDED 2026-12-25 at ed144a42
 REV:    1
 BASE:   83a666fc, tree clean, 2026-12-25
 
@@ -209,3 +209,5 @@ run before it lands.
 - 2026-12-25: ruling 5 gains `DT_RELAENT`, `DT_STRSZ` and `DT_SYMENT` (the probe: glibc crashes without the first).
 - 2026-12-25: ruling 4's digest is the link's build stamp of the code, read from memory.
 
+
+**As landed (2026-12-25), against revision 1:** landing 1 went in three parts (kept descriptors, compiler, runtime); the build ID covers code alone, so two programs that differ only in constants share it; the worker is started with the keys of the terminal blocked; its record is a page that a fork wipes; the section is left out of cores; an open asks for a memfd that is never executable; the layout of the section is version 5.
