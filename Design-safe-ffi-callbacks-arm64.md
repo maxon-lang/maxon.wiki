@@ -1,5 +1,5 @@
 # C calls back into Maxon on arm64, macOS and Linux (#1060)
-STATUS: AWAITING APPROVAL
+STATUS: APPROVED 2026-12-25
 REV:    1
 BASE:   8905ec4eec (callbacks on x64 Windows and x64 Linux, not on main yet), 2026-12-25
 
