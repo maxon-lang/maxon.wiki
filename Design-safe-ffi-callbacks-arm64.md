@@ -46,7 +46,8 @@ both. Where a macOS older than the one probed does not read it, the throw ends i
 abandoned frame. The program's function then runs once more, with what it does, before the worker is ended. No answer of C's is taken.
 
 **The order of memory.** Every request, answer, callback and nested call is published by a release store of its number and read after an acquire
-load of it (`stlr`, `ldar`); the word of a sleeper is a compare-and-swap with both. Nothing is added. The acceptance reads the instructions once, and runs the
+load of it (`stlr`, `ldar`); the word of a sleeper is a compare-and-swap with both. Nothing is added. The handshake before a sleep
+stores its own flag and then loads the other side's word, so that load must be `ldar`, never `ldapr`, which may pass the store. The acceptance reads the instructions once, and runs the
 nested calls and the wakes repeatedly, natively on both.
 
 **Growing stacks land first.** All entries of C into compiled code use that work's emitter: the slot's entry, the personality, and the destructor
@@ -79,8 +80,9 @@ All red today, by E3104 or for want of the code.
   system's: the code of a crash, the units of a wide text.
 - New, on both: more than 8 floats and more than 8 integers; narrow parameters on the stack; records of floats by value, as parameter and result, and records over 16 bytes;
   d8 to d15, x19 to x28 and FPCR as C left them; a callback on a thread of C's; `longjmp`, a C++ exception and `pthread_exit` out of a nested call;
-  a sort of 10,000 numbers.
-- A program whose foreign types have no callback has the same bytes before and after.
+  a sort of 10,000 numbers (its case comes with the callbacks of x64, and is unmarked here).
+- A program whose foreign types have no callback has the same bytes before and after: held by symbols in `driver/foreignimages.maxtest`, whose list of targets
+  grows, and compared once by bytes.
 
 ## 9. Amendments
 
