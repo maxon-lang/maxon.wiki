@@ -1,6 +1,6 @@
 # A green thread's stack starts small and grows, and what may be borrowed from it never moves
 
-STATUS: APPROVED 2026-12-24
+STATUS: BUILT 2026-12-26, in 1e2d86d4 (P1), fbcfe3b5 (P2), 01e9ca2f (P3) and c14f6c7d (P4 with the test mode of P5). Where section 9's "As built" and an earlier part differ, "As built" holds.
 REV: 1
 BASE: 3af0ccff, tree clean, 2026-12-24
 
@@ -294,8 +294,8 @@ P4 is one commit on main: the area stack alone costs time for nothing, and the e
 - **M5. Settled: yes.** The price is accepted: no run time above the noise, text about 5.4% larger (7.9% before the rule of 3.3), paid also by programs with no green thread, since the code is the same. If the text of the compiler grows by more than 6% with the rule of 3.3, that is reported before P4 lands.
 
 ### Not yet settled
-- The written form of the stays mark, and whether the compiler that builds `runtime/` first accepts it.
-- The name of the test mode's variable, and whether any fuzz lane runs under it.
+- The written form of the stays mark. Settled: there is no mark ("As built", 1).
+- The name of the test mode's variable, and whether any fuzz lane runs under it. Settled: `MAXON_MOVE_STACKS`, and two lanes do.
 
 ## 9. Amendments
 
@@ -322,3 +322,20 @@ The runtime:
 Added acceptance: units that return, offset, store and cross-store a frame address in a function that stays (refused); short Strings, frame boxes and owning slots used in place and also passed on, with areas filled at each take and give; a stays function with a call through a loaded word, with an import, and with a way to `parkGreen` (refused by the link); on Windows, special user APCs queued at threads that stand at their limit, with a red zone under each stack; dumps at random times under forced growth and shrinking, with freed stacks protected; a panic, a dump and a nested host call inside each function run by `onWorkerStack`. The first, second, fourth and fifth are shapes of the fuzz lanes.
 
 Attacks that failed, not to be repeated: late addresses made by spilling, SSA destruction or address modes; zeroing by `rep stosq`; arguments on the stack; `async` lends that outlive the frame; `parallel` helpers after the caller has left; a changed return; a stop inside `rt.moreStack` or between the two steps of a take; overlapped records kept by the kernel. The language's own constructs gave no hole. Not read in that review: every routine body, the macOS libraries, and most of the 366 raw address sites of `runtime/`.
+
+**2026-12-26, as built.**
+
+1. **Functions that wipe or wait** ask at their entry for the room of all their calls (`__Raw.askWholeStack()`), so nothing under them moves the stack. Each function that publishes a wait does so too, `lock2` first. This takes the place of the marks "stays" and "switches" of 3.3, Q6 and points 1 to 6 above.
+2. **Where an area is taken.** A function that needs its room only on a rare way takes it in the last block that every read of it comes after, never in a loop, and each compile checks the allocated code for that. Every other function takes it at its entry, as 3.2 says.
+3. **Shrinking** treats every size alike: a stack is halved while a quarter of it holds what is used, and is looked at again no sooner than 64 ns for each of its bytes. This takes the place of the one second's rest, and of the halving of large stacks at once, of 3.5.
+4. **Room on Windows for the system's dispatch frame** is 4,608 bytes, not 4,096, so 2,656 of the first 8 KiB lie above the limit. Measured on Windows 11 with AVX2: 2,696 bytes. The 1,600 more of AVX-512 are reckoned, not measured. There is no headroom below a mapping: what passes the room ends with the named fatal.
+5. **Who reads the words of a stack.** A signal's handler, a debugger or profiler that holds the thread, and another processor can read them between two stores. Doors, stops, walks, the debugger and the profiler therefore take both ends of a stack from its span alone. `runtime/README.md`, "What of a stack is written in more words than one", has the table.
+6. **Entries from C.** A callback has a stack record of its own and 768 bytes of area where C called it, on any thread or stack. On Windows its prologue takes the room, since the program's frames give an unwinder rbp alone.
+7. **An awaited reply** is a box of 64 bytes, and no green thread's record.
+8. **The test mode** moves stacks on purpose: `--move-stacks=<n>` of `corpus` and `spec-test`, which fails where no stack moved; `// move-gap:` for a case that it cannot judge; the gate's step `moved stacks`; a nightly run at n=13; two fuzz lanes. Each stack is a mapping of its own there, and 64 that were left are kept out of reach.
+9. **A gap.** The machine model follows no growth and starts green threads on 4 MiB, so the harnesses of section 5 for a growth, and for a shrink against a ready, do not exist. Both are tested natively, one instruction at a time. What two threads do to each other during a move is searched by nothing.
+10. **The profiler's sample handler** runs where the thread stands, so it obeys the rule of point 1, and it walks from the record of the running stack.
+
+**The figures as built** (82e7ea86 to 0d593c59; not taken again on the landed commit). A compile on x64 Windows: time +4.7%, instructions +5.0% (areas 1.4, checks 0.9, the compiler's own work 2.7). A self compile +6.5%. The compiler's text +5.2% to +5.6%. `coroutine-churn` with 30,000: -89% on Windows, -86% on macOS. `spawn-many` -30% and -32%, `ping-pong` -8% and -6%. A million coroutines on macOS: 1.19 s and 3.48 GB. A green thread that goes 50 KiB deep at once and ends takes 14 µs for 7.5. M5's "no run time above the noise" did not hold for a compile; the maintainer accepted the measured cost.
+
+**Left out: a first size that adapts,** as Go's does: [#1075](https://github.com/maxon-lang/maxon/issues/1075).
