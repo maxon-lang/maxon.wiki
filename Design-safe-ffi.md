@@ -3,7 +3,7 @@
 Status: decided by the maintainer (section 13). Read against main at 1b0e6b109.
 Sections 1 to 3 are what a user sees; 4 to 9 how it works; 10 the evidence; 11 what was refused; 12 the tasks; 13 the
 maintainer's rulings; 14 what is verified and what is assumed.
-Callbacks (section 4) are built for x64 Windows and x64 Linux and are not on main yet. Callbacks on arm64, macOS and Linux,
+Callbacks (section 4) are on main for x64 Windows and x64 Linux (49baf5f1). Callbacks on arm64, macOS and Linux,
 are separate work: [Design-safe-ffi-callbacks-arm64](Design-safe-ffi-callbacks-arm64).
 
 ## 0. What it is for

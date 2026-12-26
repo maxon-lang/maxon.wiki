@@ -212,7 +212,7 @@ run before it lands.
 
 ## 10. Functions that C calls (x64-linux)
 
-Built for x64-windows and x64-linux, and not on main yet. The language and its rules are section 4 of
+On main for x64-windows and x64-linux (49baf5f1). The language and its rules are section 4 of
 [Design-safe-ffi](Design-safe-ffi). arm64 is separate work: [Design-safe-ffi-callbacks-arm64](Design-safe-ffi-callbacks-arm64).
 
 - **The slots** are those of Windows. C calls the program through the same table of stubs on both systems. The link holds
