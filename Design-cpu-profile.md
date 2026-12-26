@@ -59,7 +59,7 @@ As in Go's library builds, the handler is installed at the first start. After a 
 | Difference | Fact in Maxon |
 |---|---|
 | Walk by frame pointers, not function tables | The program carries no unwind tables. So Windows must also read the integer registers, where the frame pointer is. |
-| A sample also keeps the stack's top word and the link register, only if they point into the program's code | Without tables, the caller of a function stopped in its first instructions is known only from the sidecar, at report time. |
+| The caller of a function that has no frame record at the stop is found by the map of the code | A leaf keeps no record, and neither does any function in its first and last instructions. The runtime already finds the exact place of such a return when it preempts (`stopAtReturn` in `runtime/green.maxon`), so the sampler writes the right caller itself and the report guesses nothing. |
 | Inlined calls and names are added at report time | They are in the sidecar, not the program. The 64 frames are therefore physical ones. |
 | No label with each sample | Maxon has no goroutine labels. |
 | The walk takes its bounds from the running stack's record | Growing stacks have no guard pages. The stopped thread is the only one that moves its stack. If the stack pointer is outside the record, only the address is kept. |
