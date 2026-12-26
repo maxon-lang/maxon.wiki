@@ -577,11 +577,13 @@ Restricting rights (seccomp, AppContainer, the macOS sandbox) could be a later c
 A wrong declaration cannot harm the program, but it makes C crash or answer nonsense. The tool compares declarations with the library and its header, and writes them from a header. It is written in Maxon, reads files only, needs no C compiler and never runs the library.
 
 ```text
-maxon safeffi check [<file|dir|target>] [--library=<file>]... [--header=<file.h>]... [--include=<dir>]... [--define=<name>[=<value>]]... [--target=<arch>-<os>] [--json]
-maxon safeffi generate (<header.h>|--metadata=<file.winmd>) --library=<file> --type=<Name> --output=<file.maxon> [--only=<pattern>]... [--add=<pattern>]... [--tests] [--include=...] [--define=...] [--target=...]
+maxon safeffi check [<file|dir|target>] [--library=<file>]... [--header=<file.h>]... [--include=<dir>]... [--define=<name>=<value>]... [--safeffi-define=<name>[=<value>]]... [--target=<arch>-<os>] [--json]
+maxon safeffi generate (<header.h>|--metadata=<file.winmd>) --library=<file> --type=<Name> --output=<file.maxon> [--only=<pattern>]... [--add=<pattern>]... [--tests] [--include=...] [--define=...] [--safeffi-define=...] [--target=...]
 ```
 
 Two words after one command is the form of `profile run` and `cache trim`. Both exit 1 when something is wrong.
+
+`--define=` sets a constant of the Maxon program, as in every other command. `--safeffi-define=` sets a macro for the C header.
 
 #### Check
 
@@ -589,7 +591,7 @@ Two words after one command is the form of `profile run` and `cache trim`. Both 
 - Read: PE export tables, ELF dynamic symbols, Mach-O symbol tables and export tries, `.tbd` text files, and the symbols of archives in the three formats.
 - Which file: a static library is found by the declaration. A dynamic one is looked for beside the source and, on the host's own target, where the worker would find it. `--library=` names it otherwise. A library that is not at hand is reported as not checked, and the exit code is 1; it never passes silently. macOS keeps its system libraries in no file, so those need the SDK's `.tbd`.
 
-**With a header:** number and types of parameters, the result, and the size and offsets of structs agree with it. A declaration agrees when it is **one valid reading** of the C type: `int *` may be `mutates CInt`, `sets CInt` or `mutates` an array. A `const` parameter declared `mutates`, a width, a sign or a missing field does not.
+**With a header:** number and types of parameters, the result, and the size and offsets of structs agree with it. A declaration agrees when it is **one valid reading** of the C type: `int *` may be `mutates CInt`, `sets CInt` or `mutates` an array. A `const` parameter declared `mutates`, a width, a sign or a missing field does not. Where the header alone cannot settle it, the answer is **not decided**, with the reason, and never a guess in either direction.
 
 **A build does not run the check of a dynamic library by itself**, even when the file is at hand. The result would depend on what happens to be on the machine and not on the program: the same source would build on one machine and fail on another, and mostly not when cross-compiling. `open` finds a missing function at run time, and a CI job runs `maxon safeffi check --target=...` with the target's files. **A static library is always checked**, for every target, since the link must read it (7.1).
 
@@ -630,7 +632,7 @@ An agent settles each one from the library's documentation, by writing the real 
 - **The whole preprocessor** of C11: includes, conditions, both kinds of macros, `#pragma once` and `pack`.
 - **Declarations only:** typedefs, structs, unions, enums, prototypes, and constant expressions with `sizeof`. Bodies of inline functions are skipped by their braces. `__declspec`, `__attribute__`, calling conventions and `__asm__` names are understood or skipped by a list.
 - **The target's view:** predefined macros and widths are those of the target's usual compiler (MSVC; GCC on Linux; clang on macOS). `CLong` follows.
-- **Headers of the C standard library** come with Maxon, written for this purpose: their types and constants, no functions beyond the common ones. So a library's header can be read on a machine with no C installed. Any other header that is missing is an error with the name and `--include=`.
+- **Headers of the C standard library** come with Maxon, written for this purpose: their types and constants, no functions beyond the common ones. So a library's header can be read on a machine with no C installed. **One reading uses one C library:** Maxon's own headers, unless a folder of `--include=` holds the target's C library; then that one is used whole, and never a mixture. Any other header that is missing is an error with the name and `--include=`.
 - **Refused by name:** C++ (`class`, `template` or `namespace` outside `#ifdef __cplusplus`), K&R definitions. An unknown extension is an error with its place, never skipped by guessing.
 - **Left out and listed**, in the output's head and on standard output, each with its reason: variadic functions, functions with unions, bit fields, packed records, `long double`, `_Complex` or vector types, inline functions, macros with parameters. The user's own C covers them (section 0).
 
@@ -670,7 +672,7 @@ An agent fills it in from the documentation or the library's C examples, or dele
 #### How it is tested, with nothing installed
 
 - **Readers:** small libraries of every format and target are checked in, each with its C source beside it. The readers only read files, so every host runs all of them. Static linking (7.1) uses the same files. 2,000 damaged copies must each end in an error.
-- **C reader:** headers written for the tests, one for each construct and refusal, and the exact output for each. For layouts, the expected numbers come from the checked-in libraries' debug information.
+- **C reader:** headers written for the tests, one for each construct and refusal, and the exact output for each. For layouts, the expected numbers come from C compilers (cl, gcc and clang) that were run once, and are checked in.
 - **Metadata:** a small `.winmd` checked in.
 - Whole headers of real libraries are read by hand before landing and named in the report. They are no part of the gate.
 
