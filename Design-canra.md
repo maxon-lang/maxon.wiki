@@ -60,7 +60,7 @@ The fix is one text per spec, pinned by hash, read by one runner through one con
 
 ## 1. Where specs are saved
 
-**Decided:** Canra's own layout, committed to git. `metadata.json` holds `{owner, name, version, content_hash}`, and `content_hash` is the SHA-256 of the file's bytes.
+**Decided:** Canra's own layout, committed to git. `metadata.json` holds `{owner, name, version, content_hash}`, all four as text (as Canra's tool writes them), and `content_hash` is the SHA-256 of the file's bytes.
 
 **The root:** one function for every command and for `maxon test`. Climb from the path to the first directory that holds `.canra/specs` or a `.maxproj`; with neither, use the start directory. It looks for `.canra/specs`, not `.canra`, because Canra's tool keeps its user configuration in `~/.canra`.
 
