@@ -21,7 +21,7 @@ Marks: **[ran]** measured, **[read]** code or docs, **[assumed]** not checked.
 7. The public `Sampler` library goes, with a release note.
 8. The limits of the cost while off, in part 1. Past any of them the question goes back to the maintainer.
 
-Work starts after the 0.8.0 release, with task 1; tasks 2 to 6 wait for #993.
+Task 1 can start once #1001 is on main; tasks 2 to 6 wait for #993.
 
 ## 1. The design
 
