@@ -363,7 +363,7 @@ From the fixes of these areas since 4 December 2026 (85 commits by title, 18 of 
 
 **We and the spec disagree: 1.** A message with both `Transfer-Encoding` and `Content-Length`: the spec takes the first, we refuse. **Decided by the maintainer:** ours stays, and the stricter answer is suggested to Canra. RFC 9112 forbids a sender to send both (section 6.2) and says that such a message ought to be handled as an error (section 6.3). Go's client and server take it [ran].
 
-Folded header lines are no disagreement: our client joins them in a response, as the spec does and RFC 9112 section 5.2 requires of a user agent (6bd99a4b5f). In a request our server joins them too, as Go's does, once #1093 is done; the section allows a server either.
+Folded header lines are no disagreement: our client joins them in a response, as the spec does and RFC 9112 section 5.2 requires of a user agent (6bd99a4b5f). In a request our server joins them too, as Go's does; the section allows a server either.
 
 **To check:** numbers with more than 768 digits in `Json` (4a1175b15c).
 
