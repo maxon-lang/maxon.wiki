@@ -6,7 +6,7 @@ REV: 1
 Issue: [#740](https://github.com/maxon-lang/maxon/issues/740). Paths are from the repository's root; Go's are under `src/runtime` of Go 1.27.4.
 Marks: **[ran]** measured, **[read]** code or docs, **[assumed]** not checked.
 
-**Ruling.** The CPU profiler uses the same algorithm as Go 1.27's: a CPU timer for each thread with `setitimer` beside it on Linux, `setitimer` on macOS, a loop that suspends threads on Windows, SIGPROF, 100 samples a second, 64 frames, one buffer. Maxon differs only where a fact of its runtime forces it, and this page lists each place with its fact. A better figure in a probe is not such a fact. This replaces the sampler of #417, which looks at the program from outside.
+**Ruling.** The CPU profiler uses the same algorithm as Go 1.27's: a CPU timer for each thread with `setitimer` beside it on Linux, a loop that suspends threads on Windows, SIGPROF, 100 samples a second, 64 frames, one buffer. Maxon differs only where a fact of its runtime forces it, and this page lists each place with its fact. A better figure in a probe is not such a fact, with one exception that the maintainer decided on 2026-12-25: on macOS a sampling thread takes the place of `setitimer`, whose samples are wrong there ("macOS", in part 1). This replaces the sampler of #417, which looks at the program from outside.
 
 **Why.** The sampler of today learns that a thread ran only by waking up itself. Here the program samples itself, with one record format and one report.
 
@@ -30,7 +30,7 @@ Task 1 can start once #1001 is on main; tasks 2 to 6 wait for #993.
 | System | What Maxon does, as Go does |
 |---|---|
 | **Linux** | Each thread has its own timer on its CPU clock: `timer_create`, SIGPROF sent to that thread, first expiry at a random point of the period (`os_linux.go:638-706`). A process-wide `setitimer` runs beside them for threads without a timer. |
-| **macOS** | `setitimer(ITIMER_PROF)` alone (`signal_unix.go:280`). The system picks the thread that takes the signal. |
+| **macOS** | **Not Go's method.** One thread ticks at the period, and at each tick sends SIGPROF by `pthread_kill` to every thread that is not asleep in the runtime. The signal's handler takes the sample. See "macOS" below. |
 | **Windows** | One thread at highest priority waits on a periodic timer, high-resolution where the system has one, with a period in whole milliseconds. At each tick it suspends, reads, walks and resumes every thread that is not asleep in the runtime (`os_windows.go:1101-1177`). |
 | **wasm32-wasi** | No profiler, as Go. `profile run` refuses as today; the API throws "unsupported". |
 
@@ -72,6 +72,21 @@ As in Go's library builds, the handler is installed at the first start. After a 
 
 Helper processes (reaper, foreign worker) never start a profile. A C library runs in its own process, so its CPU is not counted, and the report says so. The debugger must pass SIGPROF through silently, as it does SIGURG.
 
+### macOS
+
+`setitimer(ITIMER_PROF)` delivers its signal to whichever thread next enters the system, so work is charged to the wait or the system call that follows it. A plain C program shows it, so it is macOS's fault and not Go's (golang/go#57722). Measured on macOS 27.3, arm64, 8 processors, 100 samples a second, one working thread, two runs idle and one beside 16 busy loops; 20% is true:
+
+| Bursts of 1 and 4 ms | `setitimer` | sampling thread |
+|---|---|---|
+| Idle | 1.3%, 1.2% | 22.0%, 20.3% |
+| Beside 16 busy loops | 9.4% | 21.1% |
+| Samples in the sleep, idle | 926 of 1079, 876 of 1118 | none |
+| Short system calls, 17% true with the thread, 21% with `setitimer` | 67.5%, 63.8% | 17.7%, 16.9% |
+
+Both methods are right with bursts of 100 and 400 ms. The ticks of the thread came 3 to 5 us late in the median, and none was missed. Java's profiler samples macOS from a thread in the same way.
+
+**Not measured:** more than one working thread, and other versions of macOS. Task 2 measures the first before it lands. The probe's thread had macOS's real-time policy, which needs no privilege.
+
 ### Cost while off
 The awake mark goes on Linux and macOS. On Windows it stays, because Go has it: `mp.blocked`, set around each sleep. Use existing words if they already tell; otherwise it is two plain stores beside a system call.
 
@@ -96,7 +111,7 @@ What remains off: one environment read at start, one comparison each time a gree
 
 - **Linux kernel tick:** the kernel looks at these timers only at its tick. With 100 ticks a second, **the first known error (26–33% for a function after a sleep) remains with Go's method.** Short bursts also lost CPU: Go reported 9.1 s where the bursts took about 14 s, and at 1000 Hz only 0.9 s of 9.3 s. Kernels with a faster tick should do better [assumed].
 - **Linux kernels 5.9 to 5.15** have a fault that can break these timers on new threads (golang/go#49065). Go's own test is skipped there on its builders.
-- **macOS:** samples land too often on short system calls (golang/go#57722), and the total can exceed the CPU used (#68477). Both were open on 2026-12-25.
+- **macOS:** samples follow wall time, as on Windows, so a thread that is ready but waits for a processor is charged. On a Mac with more work than processors the total was 1.85 times the CPU used, while the shares stayed right. The report says that its total is time wanted, not time used.
 - **Windows:** samples follow wall time, so a thread that waits for a processor or in a system call is charged. The period is fixed, so a program with the same rhythm can be misjudged.
 - **Stacks deeper than 64 frames lose their outer end**, `main` included. The deep-stack test from #1001 pins the opposite and changes.
 
@@ -106,7 +121,7 @@ Use 100 ms and 400 ms bursts of fixed work, 10 s of CPU, and assert that `first`
 - Chance: 1,000 samples have a standard error of 1.3 points; four of them are 5.
 - Go stayed within 3.5 points in all eight long-burst runs. On crowded Windows that is observation, not reckoning.
 
-**This test does not show the two known errors cured, because they concern short bursts, and today's sampler may pass it too.** The honest result is: gone on idle Windows, still there on a Linux kernel with 100 ticks a second, not measured on macOS, not shown gone on crowded Windows. `CLI_REFERENCE.md` ("Profiles") must say so.
+**This test does not show the two known errors cured, because they concern short bursts, and today's sampler may pass it too.** The honest result is: gone on idle Windows, still there on a Linux kernel with 100 ticks a second, gone on macOS in the C probe, not shown gone on crowded Windows. `CLI_REFERENCE.md` ("Profiles") must say so.
 
 A second test follows Go's `TestCPUProfileMultithreadMagnitude`: on Linux only, with threads that compute all the time, the total must be within 10% of the CPU the system reports. It is skipped on the faulty kernels.
 
@@ -141,10 +156,10 @@ Tasks 2 to 6 are a chain because they share files. Only task 1 can run beside #9
 - **Tests for task 2:** a stop inside a stack growth, in a vDSO call and in a host call; thread end and record reuse; start and stop while other threads take samples; a full buffer; SIGPROF arriving inside the preemption handler.
 - **What task 6 deletes and keeps** is in part 5. The sharing by thread CPU time goes, and so do the report's `ticks`, `waiting` and `[no capture]` parts, which describe the outside sampler.
 
-**No probe task.** One fact is still needed: what Go itself gives on macOS and on a native Linux kernel. Before task 2, the programs of part 6 run there, minutes of work. If Go misses 7 points on either, reset the test's bound; the design stands.
+**No probe task.** Go was measured on both systems. On native arm64 Linux it gave 18% to 20% where 20% is true. On macOS it gave 3% to 4% with short bursts and about 20% with long ones, which is why macOS has a method of its own.
 
 **Risks**
-1. **macOS signals reach sleeping threads.** `setitimer` may interrupt system calls that SIGURG rarely did. Task 2 must check that every such call is retried.
+1. **macOS signals reach threads in system calls.** The sampling thread skips a thread that sleeps in the runtime, but one in another system call is signalled at every tick. Task 2 must check that every such call is retried.
 2. **One-thread programs** need thread-start code for the writer. This is the likeliest breach of the size limit.
 3. **Growing stacks may change before landing.** Task 2 re-reads what landed. All handler code must be "stays" functions.
 4. **Short Linux runs may give few samples** on slow-tick kernels, as in Go.
