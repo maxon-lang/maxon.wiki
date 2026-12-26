@@ -290,7 +290,7 @@ P4 is one commit on main: the area stack alone costs time for nothing, and the e
 - **M1. Settled: yes.** Two parts, with areas linked and never moved, in place of "every address into it found and changed".
 - **M2. Settled:** 256 MiB for the stack and 256 MiB for areas. #878's sentence and the specs' prose are made to agree in the same commit.
 - **M3. Not needed.** Threads park shallow enough for a first stack of 2 KiB; #148 stands as it is.
-- **M4. Settled: yes.** On a Windows host with AMX, a fault on a stack still at 8 KiB ends with #148's named fatal.
+- **M4. Settled, and built otherwise than #147 said.** On Windows the first stack has room for the system's dispatch of an exception. The program asks `InitializeContext` once at its start how long a thread's context is, and doubles the first stack of 8 KiB until that and what the dispatch writes beside it fit: 8 KiB with a room of 4,608 bytes up to AVX-512, 16 KiB with 12,800 where Windows saves the tile registers of AMX for every process, as on some of GitHub's runners. Measured on 24 of those machines: 2,568 to 2,600 bytes with AVX2, 4,152 to 4,200 with AVX-512, 12,408 to 12,456 with AMX. The price on a machine with AMX: 5% on starting a coroutine, 13% on one that descends 60 KiB; none elsewhere. A dispatch that passes even this room ends the process with the named fatal of #148.
 - **M5. Settled: yes.** The price is accepted: no run time above the noise, text about 5.4% larger (7.9% before the rule of 3.3), paid also by programs with no green thread, since the code is the same. If the text of the compiler grows by more than 6% with the rule of 3.3, that is reported before P4 lands.
 
 ### Not yet settled
