@@ -1,7 +1,7 @@
 # The program takes its own CPU samples, as Go's programs do
 
 STATUS: APPROVED 2026-12-25, nothing landed
-REV: 1
+REV: 2
 
 Issue: [#740](https://github.com/maxon-lang/maxon/issues/740). Paths are from the repository's root; Go's are under `src/runtime` of Go 1.27.4.
 Marks: **[ran]** measured, **[read]** code or docs, **[assumed]** not checked.
@@ -59,7 +59,7 @@ As in Go's library builds, the handler is installed at the first start. After a 
 | Difference | Fact in Maxon |
 |---|---|
 | Walk by frame pointers, not function tables | The program carries no unwind tables. So Windows must also read the integer registers, where the frame pointer is. |
-| The caller of a function that has no frame record at the stop is found by the map of the code | A leaf keeps no record, and neither does any function in its first and last instructions. The runtime already finds the exact place of such a return when it preempts (`stopAtReturn` in `runtime/green.maxon`), so the sampler writes the right caller itself and the report guesses nothing. |
+| The caller of a function that has no frame record at the stop is found by the map of the code | A leaf keeps no record, and neither does any function in its first and last instructions. The sampler writes the right caller itself and the report guesses nothing. In a function's first and last instructions the instruction at the stop tells where the return is. A leaf of program code is told by rows of its own in the map, which the link writes only where live code names the sampler: a row covers a run of neighbouring functions, and preemption, which never asks for the return of program code, needs no such row. Refused: a frame record in every leaf, which every call of one would pay for. |
 | Inlined calls and names are added at report time | They are in the sidecar, not the program. The 64 frames are therefore physical ones. |
 | No label with each sample | Maxon has no goroutine labels. |
 | The walk takes its bounds from the running stack's record | Growing stacks have no guard pages. The stopped thread is the only one that moves its stack. If the stack pointer is outside the record, only the address is kept. |
@@ -87,8 +87,11 @@ Both methods are right with bursts of 100 and 400 ms. The ticks of the thread ca
 
 **Not measured:** more than one working thread, and other versions of macOS. Task 2 measures the first before it lands. The probe's thread had macOS's real-time policy, which needs no privilege.
 
+**Tried and refuted, as a sign that a thread is asleep:** the place that a call into the system leaves in the thread's record, since a sleep nested in a call on the worker's stack does not show there and a take of events that does not wait reads as a sleep.
+The kernel's word alone (`thread_info`) is refuted too: a woken thread that has no processor yet reads as running, which put 39% of the samples in the sleep beside 16 busy loops. So each sleep of the runtime has its mark, two plain stores, and the kernel is asked only about a thread in any other call.
+
 ### Cost while off
-The awake mark goes on Linux and macOS. On Windows it stays, because Go has it: `mp.blocked`, set around each sleep. Use existing words if they already tell; otherwise it is two plain stores beside a system call.
+The awake mark goes on Linux and macOS. On Windows it stays, because Go has it: `mp.blocked`, set around each sleep. It is two plain stores beside a system call; no existing word tells it ("macOS", above).
 
 What remains off: one environment read at start, one comparison each time a green thread is run, those stores on Windows, and code size. The buffer, thread, timers and handler exist only once a profile starts.
 
